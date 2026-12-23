@@ -236,12 +236,12 @@ fn explicit_mod_loading_keeps_loose_custom_missions_selectable() {
     std::fs::create_dir_all(directory.path().join("Missions")).unwrap();
     std::fs::write(
         directory.path().join("mod.ini"),
-        "[Mod]\\nName=Explicit Loader\\n[Files]\\nRules=rules.ini\\n",
+        "[Mod]\nName=Explicit Loader\n[Files]\nRules=rules.ini\n",
     )
     .unwrap();
     std::fs::write(
         directory.path().join("Missions/extra.map"),
-        "[Map]\\nSize=0,0,50,50\\n[Basic]\\nName=Extra Mission\\nPlayer=Americans\\n",
+        "[Map]\nSize=0,0,50,50\n[Basic]\nName=Extra Mission\nPlayer=Americans\n",
     )
     .unwrap();
 
