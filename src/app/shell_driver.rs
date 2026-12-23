@@ -2008,6 +2008,15 @@ impl App {
                     Purpose::SwitchEdition { ra2 },
                 );
             }
+            Action::StandaloneMissionSelect => super::shell_campaign::open_campaign_page(
+                &mut state.frontend.chrome,
+                &mut state.frontend.main_menu,
+                &mut state.frontend.campaign_shell,
+                &mut state.dialogs,
+                &state.shell_rules,
+                &state.settings,
+                &mut state.process_assets,
+            ),
             Action::SinglePlayer => super::shell_main_menu::open_single_player_shell(
                 &mut state.frontend.chrome,
                 &mut state.frontend.main_menu,
