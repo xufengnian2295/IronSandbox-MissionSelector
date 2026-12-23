@@ -1072,6 +1072,47 @@ fn enemy_sw_mutation_injection(
     Some((at, index))
 }
 
+/// Keep dynamic AI superweapon starts behind a real power margin. The same
+/// predicate is used by expansion planning, the current base-plan chooser,
+/// and the background building queue so those paths cannot fight each other.
+fn dynamic_ai_sw_power_margin_ready(
+    total_output: i32,
+    total_drain: i32,
+    reserve: i32,
+    sw_drain: i32,
+    low_power: bool,
+) -> bool {
+    !low_power
+        && total_drain
+            .saturating_add(reserve.max(0))
+            .saturating_add(sw_drain.max(0))
+            <= total_output
+}
+
+fn dynamic_ai_superweapon_power_ready(
+    entities: &EntityStore,
+    interner: &StringInterner,
+    rules: &RuleSet,
+    power_states: &PowerStates,
+    owner: InternedId,
+    preset: Option<&crate::sim::ai_doctrine::AiDoctrinePreset>,
+    ty: &ObjectType,
+) -> bool {
+    let Some(power) = power_states.get(&owner) else {
+        return false;
+    };
+    let reserve = power
+        .power_surplus(rules)
+        .max(dynamic_power_surplus(entities, interner, rules, owner, preset));
+    dynamic_ai_sw_power_margin_ready(
+        power.total_output(),
+        power.total_drain(),
+        reserve,
+        ty.power_drain(),
+        power.is_low_power(),
+    )
+}
+
 #[allow(clippy::too_many_arguments)]
 fn queue_next_planned_building(
     substrate: &ObjectSubstrate,
@@ -1081,6 +1122,7 @@ fn queue_next_planned_building(
     debug_tools: &DebugTools,
     houses: &mut Houses,
     overlays: Option<&OverlayGrid>,
+    power_states: &PowerStates,
     rules: &RuleSet,
     owner: InternedId,
     registry: Option<&OverlayTypeRegistry>,
@@ -1126,6 +1168,17 @@ fn queue_next_planned_building(
                             })
                             && !(sw_disabled
                                 && is_superweapon_building(rules, type_tech_levels, ty))
+                            && (!crate::sim::cheats::trainer_is_dynamic_ai_house(debug_tools, owner)
+                                || !is_superweapon_building(rules, type_tech_levels, ty)
+                                || dynamic_ai_superweapon_power_ready(
+                                    &substrate.entities,
+                                    interner,
+                                    rules,
+                                    power_states,
+                                    owner,
+                                    dyn_preset,
+                                    ty,
+                                ))
                     })
         })
         .map(|node| node.type_or_control);
@@ -1453,6 +1506,7 @@ pub(crate) fn choose_building(
                 debug_tools,
                 houses,
                 overlays,
+                power_states,
                 rules,
                 owner,
                 registry,
@@ -1549,7 +1603,7 @@ pub(crate) fn choose_building(
     // Falls straight through to `find_node` on the SAME frame so zero ticks are wasted!
     if let Some((at, factory)) = dynamic_ai_crazy_expansion(
         substrate, interner, type_tech_levels, production, session, debug_tools, &*houses,
-        terrain, overlays, triggers, ext_modules, rules, owner, registry, defers_defense,
+        terrain, overlays, power_states, triggers, ext_modules, rules, owner, registry, defers_defense,
     ) {
         crate::sim::ai_base_defense::insert_or_promote_dynamic_ai_plan_node(
             substrate, interner, type_tech_levels, houses, overlays, rules, owner, registry, at,
@@ -1878,6 +1932,27 @@ pub(crate) fn choose_building(
                 .as_deref()
                 .is_some_and(|c| c.contains(&ty.base_plan_type_index))
             && is_superweapon_building(rules, type_tech_levels, ty)
+        {
+            if let Some(house) = houses.get_mut(&owner) {
+                house.base_plan_mut().move_to_end(index);
+            }
+            return;
+        }
+        // A dynamic AI must not start a superweapon without enough spare
+        // generation for its drain and the normal strategic reserve. Keep the
+        // plan node for later; expansion promotion and queued production use
+        // the same predicate, so it will not be immediately re-promoted.
+        if is_dynamic_ai
+            && is_superweapon_building(rules, type_tech_levels, ty)
+            && !dynamic_ai_superweapon_power_ready(
+                &substrate.entities,
+                interner,
+                rules,
+                power_states,
+                owner,
+                dyn_preset,
+                ty,
+            )
         {
             if let Some(house) = houses.get_mut(&owner) {
                 house.base_plan_mut().move_to_end(index);
@@ -2289,6 +2364,7 @@ fn dynamic_ai_crazy_expansion(
     houses: &Houses,
     terrain: Option<&ResolvedTerrainGrid>,
     overlays: Option<&OverlayGrid>,
+    power_states: &PowerStates,
     triggers: &TriggerRuntime,
     ext_modules: &ExtModules,
     rules: &RuleSet,
@@ -2483,6 +2559,16 @@ fn dynamic_ai_crazy_expansion(
                     false,
                 ) == CanBuild::Yes)
             && owns_prerequisites(&substrate.entities, interner, rules, house, ty)
+            && (!is_superweapon_building(rules, type_tech_levels, ty)
+                || dynamic_ai_superweapon_power_ready(
+                    &substrate.entities,
+                    interner,
+                    rules,
+                    power_states,
+                    owner,
+                    preset,
+                    ty,
+                ))
     };
 
     // Resolve faction's key industrial & superweapon building indices.
