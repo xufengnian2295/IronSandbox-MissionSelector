@@ -130,6 +130,13 @@ pub const MAIN_MENU_PAGE: MenuPageSpec = MenuPageSpec {
             "STT:MainButtonSinglePlayer",
         )
         .returning(1),
+        MenuPageButtonSpec::new(
+            0x7FA1,
+            260,
+            "VERA:StandaloneMissionSelect",
+            "VERA:StandaloneMissionSelectHelp",
+        )
+        .returning(7),
         MenuPageButtonSpec::new(0x0684, 152, "GUI:WWOnline", "STT:MainButtonWWOnline").returning(2),
         MenuPageButtonSpec::new(0x0578, 179, "GUI:Network", "STT:MainButtonNetwork").returning(3),
         MenuPageButtonSpec::new(0x0686, 206, "GUI:MoviesAndCredits", "STT:MainButtonMovies")
