@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/dragon-lady-ai
+      - feature/standalone-mission-selector
   workflow_dispatch:
 
 permissions:
