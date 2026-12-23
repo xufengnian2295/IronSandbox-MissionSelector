@@ -74,6 +74,24 @@ pub(super) fn read(
         }
     }
 
+    // Classic RA2/YR mods commonly keep their native campaign roster in
+    // the game root's BATTLEMD.ini. Prefer it over generic CnCNet campaign
+    // fallbacks so unrelated Battle*.ini files cannot be merged into it.
+    // Some packages place the same catalog under INI/, so probe that location
+    // only when the root-level file is absent.
+    let battlemd = if resolve_file(root, "BATTLEMD.ini")?.is_some() {
+        Some("BATTLEMD.ini")
+    } else if resolve_file(root, "INI/BATTLEMD.ini")?.is_some() {
+        Some("INI/BATTLEMD.ini")
+    } else {
+        None
+    };
+    if let Some(name) = battlemd {
+        catalog.append(name, "Campaign", &BTreeMap::new())?;
+        append_loose_custom_missions(root, &mut catalog.rows);
+        return Ok(Some(catalog.rows));
+    }
+
     // CampaignSelector.ReadMissionList tries INI/Battle.ini first (unless
     // IgnoreBattleIni); BattleFSFileName defaults to BattleFS.ini in INI/.
     // Numbered BattleFSFileName entries go with btnNewCampaign2, etc.
@@ -365,6 +383,56 @@ mod loose_custom_mission_tests {
     use super::*;
 
     #[test]
+    fn discovers_root_battlemd_and_filters_debug_only_entries() {
+        let dir = std::env::temp_dir().join(format!(
+            "vera20k_root_battlemd_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("ALL01.MAP"), "[Basic]\\nPlayer=Americans\\n").unwrap();
+        std::fs::write(
+            dir.join("BATTLEMD.ini"),
+            "[Battles]\\n1=ALL1\\n2=TEST\\n[ALL1]\\nScenario=all01.map\\nDescription=Allied Mission\\n[TEST]\\nScenario=TEST.MAP\\nDescription=Debug Placeholder\\nDebugOnly=yes\\n",
+        )
+        .unwrap();
+
+        let rows = read(&dir, &ClientIni::default(), None, true)
+            .unwrap()
+            .unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id, "ALL1");
+        assert_eq!(rows[0].description, "Allied Mission");
+        assert_eq!(rows[0].scenario, "ALL01.MAP");
+        assert!(rows[0].loose_scenario && rows[0].enabled);
+    }
+
+    #[test]
+    fn discovers_ini_battlemd_when_root_catalog_is_absent() {
+        let dir = std::env::temp_dir().join(format!(
+            "vera20k_ini_battlemd_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("INI")).unwrap();
+        std::fs::write(
+            dir.join("INI/BATTLEMD.INI"),
+            "[Battles]\\n1=SOV1\\n[SOV1]\\nScenario=PACKED.MAP\\nDescription=Soviet Mission\\n",
+        )
+        .unwrap();
+
+        let rows = read(&dir, &ClientIni::default(), None, true)
+            .unwrap()
+            .unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id, "SOV1");
+        assert_eq!(rows[0].scenario, "PACKED.MAP");
+        assert!(!rows[0].loose_scenario);
+    }
+
+    #[test]
     fn probes_loose_singleplayer_maps_and_skips_multiplayer_and_duplicates() {
         let dir = std::env::temp_dir().join(format!(
             "vera20k_loose_missions_{}",
@@ -442,6 +510,11 @@ impl CampaignReader<'_> {
         }
         let mut header = "";
         for (_, id) in battles {
+            // DebugOnly entries are editor/test placeholders, not playable
+            // campaign missions. Keep them out of the normal player selector.
+            if ini.enabled(id, "DebugOnly") {
+                continue;
+            }
             if ini.entries(id).is_empty() {
                 continue;
             }
