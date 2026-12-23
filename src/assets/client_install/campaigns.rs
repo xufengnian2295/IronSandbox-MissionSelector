@@ -390,10 +390,10 @@ mod loose_custom_mission_tests {
         ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("ALL01.MAP"), "[Basic]\\nPlayer=Americans\\n").unwrap();
+        std::fs::write(dir.join("ALL01.MAP"), "[Basic]\nPlayer=Americans\n").unwrap();
         std::fs::write(
             dir.join("BATTLEMD.ini"),
-            "[Battles]\\n1=ALL1\\n2=TEST\\n[ALL1]\\nScenario=all01.map\\nDescription=Allied Mission\\n[TEST]\\nScenario=TEST.MAP\\nDescription=Debug Placeholder\\nDebugOnly=yes\\n",
+            "[Battles]\n1=ALL1\n2=TEST\n[ALL1]\nScenario=all01.map\nDescription=Allied Mission\n[TEST]\nScenario=TEST.MAP\nDescription=Debug Placeholder\nDebugOnly=yes\n",
         )
         .unwrap();
 
@@ -418,7 +418,7 @@ mod loose_custom_mission_tests {
         std::fs::create_dir_all(dir.join("INI")).unwrap();
         std::fs::write(
             dir.join("INI/BATTLEMD.INI"),
-            "[Battles]\\n1=SOV1\\n[SOV1]\\nScenario=PACKED.MAP\\nDescription=Soviet Mission\\n",
+            "[Battles]\n1=SOV1\n[SOV1]\nScenario=PACKED.MAP\nDescription=Soviet Mission\n",
         )
         .unwrap();
 
