@@ -227,3 +227,40 @@ fn missing_configured_media_keeps_the_native_base_fallbacks() {
     assert!(assets.archive("mapsmd03.mix").is_none());
     assert!(assets.archive("movmd03.mix").is_none());
 }
+
+/// Explicit resource declarations must not suppress the imported mod's
+/// standalone campaign/mission catalog.
+#[test]
+fn explicit_mod_loading_keeps_loose_custom_missions_selectable() {
+    let directory = super::test_support::TestDirectory::new("explicit-loading-campaigns");
+    std::fs::create_dir_all(directory.path().join("Missions")).unwrap();
+    std::fs::write(
+        directory.path().join("mod.ini"),
+        "[Mod]\\nName=Explicit Loader\\n[Files]\\nRules=rules.ini\\n",
+    )
+    .unwrap();
+    std::fs::write(
+        directory.path().join("Missions/extra.map"),
+        "[Map]\\nSize=0,0,50,50\\n[Basic]\\nName=Extra Mission\\nPlayer=Americans\\n",
+    )
+    .unwrap();
+
+    let definition = crate::assets::mod_definition::ModDefinition::read(directory.path())
+        .expect("valid explicit loading manifest");
+    let folder = crate::util::mod_package::ModFolder::loose(directory.path().to_path_buf());
+    let resources = super::mod_resources(&folder, &definition, &IniRootConfig::default())
+        .expect("mod resources");
+
+    let client = resources
+        .client_install
+        .as_ref()
+        .expect("campaign metadata remains available");
+    let campaigns = client.campaigns.as_ref().expect("loose mission catalog");
+    assert_eq!(campaigns.len(), 1);
+    assert_eq!(campaigns[0].description, "Extra Mission");
+    assert_eq!(campaigns[0].scenario, "Missions/extra.map");
+    assert!(campaigns[0].loose_scenario);
+    // The explicit resource selection remains untouched.
+    assert_eq!(resources.ini.rules.as_deref(), Some("rules.ini"));
+}
+
