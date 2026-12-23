@@ -1,0 +1,54 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build IronSandbox.exe
+    runs-on: windows-latest
+    timeout-minutes: 90
+
+    env:
+      CARGO_TERM_COLOR: always
+      RUSTFLAGS: ""
+      VERA20K_COMMIT: ${{ github.sha }}
+      PATCH_SOURCE_URL: https://github.com/${{ github.repository }}/tree/${{ github.sha }}
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Show toolchain
+        run: |
+          rustc --version
+          cargo --version
+
+      - name: Build release executable
+        run: cargo build --release --no-default-features --bin IronSandbox
+
+      - name: Verify executable
+        shell: pwsh
+        run: |
+          $exe = "target/release/IronSandbox.exe"
+          if (!(Test-Path $exe)) {
+            throw "Build succeeded but $exe was not found."
+          }
+          Get-Item $exe | Select-Object FullName, Length
+
+      - name: Upload executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: IronSandbox-windows-x64
+          path: target/release/IronSandbox.exe
+          if-no-files-found: error
+          retention-days: 14
