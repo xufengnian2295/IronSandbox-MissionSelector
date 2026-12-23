@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feature/dragon-lady-ai
   workflow_dispatch:
 
 permissions:
