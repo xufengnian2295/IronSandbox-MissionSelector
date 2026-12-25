@@ -2241,8 +2241,18 @@ fn draw_helper_deploy_tab(
         font,
         layout.ai_deploy_group,
         layout.ai_deploy_header,
-        "动态AI投放与接管 ([F7]点图Shift批量 | 按Alt+A开关外交绿/红关系色)",
+        "动态AI投放与接管",
         pal,
+    );
+    draw_button(
+        view,
+        font,
+        layout.dragon_lady_deploy_btn,
+        "龙娘加入战场",
+        HitTarget::Button(PanelButton::DeployDragonLady),
+        state,
+        pal,
+        ButtonTone::Primary,
     );
     draw_button(
         view,
