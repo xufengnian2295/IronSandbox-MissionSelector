@@ -296,7 +296,7 @@ Scenario=ALL03umd.MAP
             ]
         );
         assert!(map_select_destinations(&mapsel, "Nod", "ALL02umd.MAP", false).is_empty());
-        let without_vq = IniFile::from_str(&MAPSEL.replace("MapVQ=GDIMAP01.VQA\\n", ""));
+        let without_vq = IniFile::from_str(&MAPSEL.replace("MapVQ=GDIMAP01.VQA\n", ""));
         assert!(map_select_destinations(&without_vq, "GDI", "ALL01umd.MAP", false).is_empty());
         assert_eq!(
             map_select_destinations(&without_vq, "GDI", "ALL01umd.MAP", true),
