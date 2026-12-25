@@ -178,6 +178,23 @@ mod 可以用 `ra2ts_l.bik` 或 `ra2ts_s.bik` 给主菜单和其他影片页面�
 
 此导入会用支持的地图和模式打开离线遭遇战。它应用普通模式 INI，并使用 VERA 的游戏选项。仅客户端可用的强制设置、随机地图、客户端专属战役，以及通过导入目录进行的多人游戏，都不在此路径内。`mod.ini` 中的显式加载段优先于客户端文件夹的文件。
 
+#### 导入重聚未来任务包
+
+重聚未来把任务注册表集中放在客户端的 `Maps/Cp/Battle*.ini`，而任务地图和规则通常在 `Mod&AI/<模组文件夹>/`。钢铁沙盒的模组目录是独立的，因此需要把与当前模组对应的注册表复制到该模组的 `Maps/Cp/` 下。
+
+在项目目录的 PowerShell 中，先预览：
+
+```powershell
+.\scripts\Import-ReunionTaskPackCatalog.ps1 `
+  -ReunionDirectory 'D:\Games\Reunion' `
+  -SandboxModDirectory 'D:\Games\IronSandbox\Mods\MyMod' `
+  -WhatIf
+```
+
+确认匹配到的任务包后，去掉 `-WhatIf` 再运行。脚本根据任务包里的 `Mod=`、`Mission=` 与模组文件夹名或 `mod.ini [Mod] Name` 匹配，只复制对应的 `Battle*.ini` 注册文件；不会改动重聚未来原目录，也不会覆盖目标目录中内容不同的同名文件。
+
+模组自身的 MAP 文件、MIX 档案和规则仍需已经放在钢铁沙盒选中的模组目录中。导入后重启钢铁沙盒，在当前模组的 Campaign Missions 页面选择任务。
+
 菜单把你的选择保存在 `VERA.INI` 的 `[Paths]` 下，写为 `mod` 行；文件不存在时会在程序旁创建。你也可以自己写这一行：
 
 ```ini
