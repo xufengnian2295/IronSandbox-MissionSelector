@@ -7175,7 +7175,7 @@ RechargeTime=1
         let mut state = open_state();
         let font = crate::render::bit_font::tests::make_vector_test_font();
 
-        // 1. HelperAi -> AI预设与投放: allegiance, side, 40 doctrines, decoupled mode & speed.
+        // 1. HelperAi -> AI预设与投放: allegiance, side, doctrine slots, Dragon Lady deploy, mode & speed.
         let helper_tab = state.layout().tabs[PrimaryTab::HelperAi.index()].1;
         state.pointer_button(helper_tab.x + 5.0, helper_tab.y + 5.0, MouseButton::Left, true);
         state.pointer_button(helper_tab.x + 5.0, helper_tab.y + 5.0, MouseButton::Left, false);
