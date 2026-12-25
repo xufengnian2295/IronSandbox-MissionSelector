@@ -675,7 +675,7 @@ impl CampaignReader<'_> {
 
                 let (scenario, loose_scenario, available) = match resolve_file(self.root, scenario) {
                     Ok(Some(path)) => (relative_file_name(self.root, &path)?, true, true),
-                    Ok(None) if !scenario.contains(['/', '\\\\']) => (scenario.to_owned(), false, true),
+                    Ok(None) if !scenario.contains(['/', '\\']) => (scenario.to_owned(), false, true),
                     Ok(None) => (scenario.replace('\\\\', "/"), true, false),
                     Err(error) => {
                         log::warn!("Skipping invalid task-pack scenario {scenario:?}: {error}");
