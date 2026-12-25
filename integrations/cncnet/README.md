@@ -44,7 +44,9 @@
 
 ## 从 MOD 自动刷新战役列表
 
-本分支额外提供 `Refresh-VERA20kCampaigns.ps1`，用 IronSandbox 自己的 `--probe` 接口读取所选 MOD 的可启动战役，再生成 CnCNet 的战役目录。它不再要求把任务手工写进固定的 14 关列表。
+本分支额外提供 `Refresh-VERA20kCampaigns.ps1`，用 IronSandbox 自己的 `--probe` 接口读取所选 MOD 的任务目录，再生成 CnCNet 的任务列表。脚本不会只取顶层战役的第一关：它会按探测结果顺序展开每条战役的 `missions`，将每个具体 `Scenario`（MAP 文件）登记为独立选项；已由导入任务目录提供的单关条目也会原样登记。重复的 Scenario 只保留第一次出现，`DebugOnly=yes` 的战役不加入零售选关列表。
+
+当前适配把这些任务放在一个中性的 `Missions` 选择组中，不再把所有 MOD 任务错误标成盟军。这里的 `Side=0` 只是 CnCNet 选择组索引，不代表任务所属阵营；阵营分类尚未从所有 MOD 的任务元数据中可靠取得。
 
 先按上面的步骤安装专用 CnCNet 客户端副本，然后运行：
 
