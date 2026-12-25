@@ -112,6 +112,7 @@ FORBIDDEN_PACKAGING_TEXT_TERMS = _DYNAMIC_HOST_PATH_TERMS + [
 
 AI_PROFILE_RELPATHS = [
     "profiles/yr_example.toml",
+    "profiles/dragon_lady.toml",
 ]
 
 FORBIDDEN_ZIP_ASSET_EXTENSIONS = (
@@ -148,7 +149,7 @@ FORBIDDEN_ZIP_ASSET_EXTENSIONS = (
     ".ico",
 )
 
-# Explicit 13-file allowlist (NEVER directory globbing; ships ONLY profiles/yr_example.toml!)
+# Explicit 14-file allowlist (NEVER directory globbing; ships only the built-in example and Dragon Lady AI profiles).
 ALLOWLIST_ENTRIES = [
     ("LICENSE-GPL", "repo", "LICENSE-GPL"),
     ("LEGAL.md", "repo", "LEGAL.md"),
@@ -163,23 +164,24 @@ ALLOWLIST_ENTRIES = [
     ("使用说明_必看.txt", "pkg", "使用说明_必看.txt"),
     ("开源协议与致谢.txt", "pkg", "开源协议与致谢.txt"),
     ("profiles/yr_example.toml", "pkg", "profiles/yr_example.toml"),
+    ("profiles/dragon_lady.toml", "pkg", "profiles/dragon_lady.toml"),
 ]
 
 
 def verify_zero_external_assets_in_manifest(entry_names: list):
-    """Forensic gate asserting ZERO external game/mod assets or non-example profiles enter the release ZIP."""
+    """Forensic gate asserting ZERO external game/mod assets or unapproved AI profiles enter the release ZIP."""
     for name in entry_names:
         lower = name.lower().replace("\\", "/")
         if lower.startswith("ai_profiles/"):
             fail(f"Forbidden legacy profile entry {name!r} detected in release ZIP manifest!")
         if lower.endswith(FORBIDDEN_ZIP_ASSET_EXTENSIONS):
             fail(f"Forbidden game/mod asset file {name!r} detected in release ZIP manifest!")
-        if lower.endswith(".toml") and lower != "profiles/yr_example.toml":
-            fail(f"Unexpected non-example TOML profile {name!r} in release ZIP manifest!")
+        if lower.endswith(".toml") and lower not in {"profiles/yr_example.toml", "profiles/dragon_lady.toml"}:
+            fail(f"Unexpected TOML profile {name!r} in release ZIP manifest!")
 
 
 def verify_zero_external_assets_gate_contract():
-    """Self-tests the zero-asset / example-only profile ZIP manifest gate."""
+    """Self-tests the zero-asset / explicit-profile allowlist ZIP manifest gate."""
     verify_zero_external_assets_in_manifest([x[0] for x in ALLOWLIST_ENTRIES])
     for bad_entry in (
         "ai_profiles/custom_allied.toml",
@@ -545,7 +547,8 @@ def verify_packaging_scripts_and_texts(pkg_dir: str, repo_root: str | None = Non
 
     profiles_dir = os.path.join(pkg_dir, "profiles")
     if os.path.isdir(profiles_dir):
-        extra_profiles = [fn for fn in os.listdir(profiles_dir) if fn != "yr_example.toml"]
+        allowed_profile_files = {"yr_example.toml", "dragon_lady.toml"}
+        extra_profiles = [fn for fn in os.listdir(profiles_dir) if fn not in allowed_profile_files]
         if extra_profiles:
             fail(f"Unexpected extra profile files under packaging/profiles: {extra_profiles}!")
 
@@ -586,7 +589,7 @@ def verify_packaging_scripts_and_texts(pkg_dir: str, repo_root: str | None = Non
             if set(parsed.keys()) - allowed_top_keys:
                 fail(f"Unexpected top-level keys in packaging/{tname}: {set(parsed.keys())}!")
             presets = parsed.get("presets")
-            expected_len = 40
+            expected_len = 40 if tname.endswith("yr_example.toml") else 4
             if not isinstance(presets, list) or len(presets) != expected_len:
                 fail(f"AI profile packaging/{tname} must define {expected_len} [[presets]], got {len(presets) if isinstance(presets, list) else type(presets)}!")
             seen_ids = set()
@@ -609,8 +612,9 @@ def verify_packaging_scripts_and_texts(pkg_dir: str, repo_root: str | None = Non
                     fail(f"Invalid weights keys in packaging/{tname} preset {pid!r}!")
                 if not all(isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 100 for v in w.values()):
                     fail(f"Out-of-range weight value in packaging/{tname} preset {pid!r}!")
-            if side_counts != {0: 10, 1: 10, 2: 10, 3: 10}:
-                fail(f"packaging/{tname} must have 10 presets per side 0..3, got {side_counts}!")
+            expected_per_side = 10 if tname.endswith("yr_example.toml") else 1
+            if side_counts != {0: expected_per_side, 1: expected_per_side, 2: expected_per_side, 3: expected_per_side}:
+                fail(f"packaging/{tname} must have {expected_per_side} preset(s) per side 0..3, got {side_counts}!")
 
     if repo_root is not None:
         for root_doc in ["README.md", "LEGAL.md", "VERA.INI.example"]:
@@ -1690,7 +1694,7 @@ def run_build(args):
         fail(f"Cargo-reported compiled binary missing on disk at {exe_path}!")
     ok(5, f"Compiled IronSandbox.exe ({os.path.getsize(exe_path):,} bytes, relpath={os.path.relpath(exe_path, repo_root)}, sha256={sha256_file(exe_path)}).")
 
-    # Resolve 13 allowlisted source paths
+    # Resolve all explicitly allowlisted source paths
     entries_with_sources = []
     for arcname, origin, rel in ALLOWLIST_ENTRIES:
         if origin == "repo":
@@ -1704,7 +1708,7 @@ def run_build(args):
         entries_with_sources.append((arcname, src_file))
 
     def verify_staged_archive(staged_zip_path: str):
-        ok(6, f"Staged deterministic 13-file archive (DEFLATE={CANONICAL_COMPRESSLEVEL}, ts=2026-12-17T00:00:00, {os.path.getsize(staged_zip_path):,} bytes).")
+        ok(6, f"Staged deterministic {len(ALLOWLIST_ENTRIES)}-file archive (DEFLATE={CANONICAL_COMPRESSLEVEL}, ts=2026-12-17T00:00:00, {os.path.getsize(staged_zip_path):,} bytes).")
         with zipfile.ZipFile(staged_zip_path, "r") as zf:
             infolist = zf.infolist()
             names = [zi.filename for zi in infolist]
