@@ -12,6 +12,25 @@ permissions:
   contents: read
 
 jobs:
+  test-taskpack:
+    name: Test MOD task-pack reader
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CARGO_TERM_COLOR: always
+      RUSTFLAGS: ""
+      VERA20K_COMMIT: ${{ github.sha }}
+      PATCH_SOURCE_URL: https://github.com/${{ github.repository }}/tree/${{ github.sha }}
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Test MOD task-pack catalog parsing
+        run: cargo test -p vera20k-assets --lib --features "test-focus tests-assets" task_pack
+
   build:
     name: Build IronSandbox.exe
     runs-on: windows-latest
