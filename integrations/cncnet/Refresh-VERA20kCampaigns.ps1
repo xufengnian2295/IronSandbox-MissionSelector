@@ -94,9 +94,13 @@ for ($i = 0; $i -lt $missions.Count; $i++) {
     $lines.Add('RequiredAddon=true')
 }
 $contents = [string]::Join("`r`n", $lines) + "`r`n"
-$newHash = [BitConverter]::ToString(
-    [Security.Cryptography.SHA256]::HashData($utf8.GetBytes($contents))
-).Replace('-', '')
+$sha = [Security.Cryptography.SHA256]::Create()
+try {
+    $newHash = [BitConverter]::ToString($sha.ComputeHash($utf8.GetBytes($contents))).Replace('-', '')
+}
+finally {
+    $sha.Dispose()
+}
 
 Write-Host "Selected mod: $mod"
 Write-Host "Missions discovered: $($missions.Count)"
