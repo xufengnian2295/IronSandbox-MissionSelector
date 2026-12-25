@@ -765,7 +765,7 @@ fn campaign_catalog(
                     String::from_utf16_lossy(names.name_units())
                 })
             };
-            let chain = mission_chain(
+            let chain = mission_catalog(
                 root,
                 assets,
                 mapsel.as_ref().map(|m| &m.ini),
@@ -849,6 +849,74 @@ fn mission_chain(
         }
     }
     chain
+}
+
+/// Enumerate every mission reachable through the authored MAPSELMD choices.
+/// Unlike `mission_chain`, this is a launcher catalog: it includes every
+/// branch while visiting each Scenario once and bounding malformed cycles.
+fn mission_catalog(
+    root: &Path,
+    assets: &AssetManager,
+    mapsel: Option<&crate::rules::ini_parser::IniFile>,
+    sides: &[String],
+    first: &str,
+) -> Vec<String> {
+    use crate::app::campaign_victory::map_select_destinations;
+    use std::collections::HashSet;
+
+    if !crate::map::source::is_logical_name(first) {
+        return Vec::new();
+    }
+    let side = mapsel.and_then(|mapsel| {
+        sides.iter().find(|side| {
+            crate::app::campaign_victory::map_select_stage_of(mapsel, side, first).is_some()
+        })
+    });
+    let mut pending = vec![first.to_ascii_uppercase()];
+    let mut seen = HashSet::new();
+    let mut missions = Vec::new();
+
+    while let Some(current) = pending.pop() {
+        let key = current.to_ascii_uppercase();
+        if missions.len() >= MAX_CAMPAIGN_MISSIONS || !seen.insert(key) {
+            continue;
+        }
+        missions.push(current.clone());
+        let Ok(map) =
+            crate::map::source::load_map_ini_by_name_or_path_with_assets(root, &current, assets)
+        else {
+            continue;
+        };
+        let basic = crate::map::basic::parse_basic_section(&map.ini);
+        if basic.one_time_only.unwrap_or(false) || basic.end_of_game.unwrap_or(false) {
+            continue;
+        }
+        let (Some(mapsel), Some(side)) = (mapsel, side) else {
+            continue;
+        };
+        let mut destinations = map_select_destinations(mapsel, side, &current);
+        if basic.skip_map_select.unwrap_or(false) {
+            let allowed = [
+                basic.next_scenario.as_deref(),
+                basic.alt_next_scenario.as_deref(),
+            ];
+            destinations.retain(|(_, scenario)| {
+                allowed
+                    .iter()
+                    .flatten()
+                    .any(|next| scenario.eq_ignore_ascii_case(next))
+            });
+        }
+        // Reverse before pushing so the first numbered MAPSELMD choice is
+        // visited first by this depth-first walk.
+        for (_, scenario) in destinations.into_iter().rev() {
+            let key = scenario.to_ascii_uppercase();
+            if crate::map::source::is_logical_name(&scenario) && !seen.contains(&key) {
+                pending.push(key);
+            }
+        }
+    }
+    missions
 }
 
 /// The `[Colors]` entries the colours are named from: the startup rules'
