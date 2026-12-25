@@ -2235,8 +2235,10 @@ fn apply_action(ctx: &mut CheatApplyContext<'_>, action: CheatPanelAction) {
                 Ok((house_key, mcv_type)) => {
                     assign_helper_ai_color(ctx.house_colors, &rt.resources.rules, &house_key);
                     ctx.panel.set_status(format!(
-                        "龙娘已加入战场 · {} ({house_key} / {mcv_type}) | 标准生产速度 · 自主战术",
+                        "龙娘已加入战场 · {} ({house_key} / {mcv_type}) | {} · {} · 自主战术",
                         doc.selected_allegiance.label_zh(),
+                        doc.build_mode.short_label_zh(),
+                        doc.prod_speed.label_zh(),
                     ));
                 }
                 Err(err) => ctx.panel.set_status(format!("龙娘投放失败: {err}")),
