@@ -3487,9 +3487,9 @@ mod tests {
     use std::collections::BTreeSet;
 
     #[test]
-    fn forty_yr_example_toml_presets_ten_per_side_unique_ids() {
+    fn yr_example_and_dragon_lady_presets_have_unique_ids_and_four_sides() {
         let yr_presets = all_yr_vanilla_presets();
-        assert_eq!(yr_presets.len(), 40);
+        assert_eq!(yr_presets.len(), 44, "40 built-in presets + 4 Dragon Lady presets");
 
         const RETAIL_YR_ALLOWLIST: &[&str] = &[
             "E1", "GGI", "JUMPJET", "CLEG", "SNIPE", "TANY", "MTNK", "FV", "ROBO", "TNKD",
@@ -3533,7 +3533,18 @@ mod tests {
             }
             counts[p.side_index as usize] += 1;
         }
-        assert_eq!(counts, [10, 10, 10, 10], "yr_vanilla must have 10 presets per side");
+        assert_eq!(counts, [11, 11, 11, 11], "each side must have 10 built-in + 1 Dragon Lady preset");
+        for (side, id) in [
+            "dragon_lady_allied",
+            "dragon_lady_soviet",
+            "dragon_lady_yuri",
+            "dragon_lady_side4",
+        ].into_iter().enumerate() {
+            let preset = find_doctrine_preset(id).expect("Dragon Lady preset must load");
+            assert_eq!(preset.side_index, side as i32);
+            assert_eq!(preset.style, AiTacticalStyle::InfantryArmorCombined);
+            assert!(preset.preferred_units.is_empty(), "Dragon Lady must use ruleset inference, not hard-coded unit IDs");
+        }
         for side in 0..=3 {
             assert_eq!(
                 presets_for_side_in_set(side, AiProfileSet::YrVanilla).count(),
