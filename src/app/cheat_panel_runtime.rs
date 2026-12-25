@@ -2213,6 +2213,37 @@ fn apply_action(ctx: &mut CheatApplyContext<'_>, action: CheatPanelAction) {
             ));
             ctx.panel.set_status("请点击地图任意位置空降辅助AI基地车");
         }
+        CheatPanelAction::DeployDragonLady => {
+            close_unmodified_recording(ctx);
+            let Some(rt) = ctx.sim_runtime.write_sim(SimWrite::Debug) else {
+                return;
+            };
+            let doc = rt.simulation.trainer_ai_doctrine().clone();
+            let preset_id = match doc.selected_side.clamp(0, 3) {
+                0 => "dragon_lady_allied",
+                1 => "dragon_lady_soviet",
+                2 => "dragon_lady_yuri",
+                _ => "dragon_lady_side4",
+            };
+            match rt.simulation.trainer_spawn_dynamic_ai_at_cell(
+                None,
+                doc.selected_allegiance,
+                doc.selected_side,
+                Some(preset_id),
+                &rt.resources.rules,
+            ) {
+                Ok((house_key, mcv_type)) => {
+                    assign_helper_ai_color(ctx.house_colors, &rt.resources.rules, &house_key);
+                    ctx.panel.set_status(format!(
+                        "龙娘已加入战场 · {} ({house_key} / {mcv_type}) | {} · {}",
+                        doc.selected_allegiance.label_zh(),
+                        doc.build_mode.short_label_zh(),
+                        doc.prod_speed.label_zh(),
+                    ));
+                }
+                Err(err) => ctx.panel.set_status(format!("龙娘投放失败: {err}")),
+            }
+        }
         CheatPanelAction::DeployHelperAiAtBase => {
             close_unmodified_recording(ctx);
             let Some(rt) = ctx.sim_runtime.write_sim(SimWrite::Debug) else {
