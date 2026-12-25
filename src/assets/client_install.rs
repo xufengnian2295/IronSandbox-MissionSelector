@@ -200,12 +200,17 @@ impl ClientInstall {
             // `Missions/` and no authored client catalog returns `None` so native
             // `battle*.ini` and classic RA2 probing remain untouched.
             let empty_defs = ClientIni(BTreeMap::new());
-            let campaigns = campaigns::read(&root, &empty_defs, None, allow_unauthored_loose).unwrap_or_else(
+            let mut campaigns = campaigns::read(&root, &empty_defs, None, allow_unauthored_loose).unwrap_or_else(
                 |error| {
                     log::warn!("Skipping standalone campaign catalog: {error}");
                     None
                 },
             );
+            if allow_unauthored_loose && campaigns.is_none() && has_authored_campaign_series(&root) {
+                // Keep the MOD root available to the higher client layer, which
+                // turns these manifests into ordinary single-player campaign rows.
+                campaigns = Some(Vec::new());
+            }
             return match campaigns {
                 Some(rows) => Ok((
                     Some(Self {
@@ -224,15 +229,21 @@ impl ClientInstall {
         let definitions = ClientIni::read(&definitions)?;
         let resource_dlls = ResourceDlls::from_launch(&definitions);
         let theme_dir = selected_theme_dir(&root, &definitions);
+        let mut campaigns = campaigns::read(&root, &definitions, theme_dir, true).unwrap_or_else(
+            |error| {
+                log::warn!("Skipping the client's campaign catalog: {error}");
+                None
+            },
+        );
+        if allow_unauthored_loose && campaigns.is_none() && has_authored_campaign_series(&root) {
+            // A MOD containing only campaign manifests still needs a client root
+            // so the single-player shell can resolve its loose maps.
+            campaigns = Some(Vec::new());
+        }
         let mut client = Self {
             maps: Vec::new(),
             modes: Vec::new(),
-            campaigns: campaigns::read(&root, &definitions, theme_dir, true).unwrap_or_else(
-                |error| {
-                    log::warn!("Skipping the client's campaign catalog: {error}");
-                    None
-                },
-            ),
+            campaigns,
             theme: read_theme(&root, theme_dir),
             root: root.clone(),
             owns_skirmish: true,
@@ -361,6 +372,43 @@ impl ClientInstall {
         self.modes = modes;
         Ok(true)
     }
+}
+
+/// Whether a selected MOD contains at least one confined campaign manifest.
+/// The assets crate does not parse campaign semantics; it only retains the root
+/// for the app layer, which owns the CampaignManifest reader.
+fn has_authored_campaign_series(root: &Path) -> bool {
+    const MAX_SERIES: usize = 128;
+    let Ok(series_root) = canonical(&root.join("campaigns")) else {
+        return false;
+    };
+    if !series_root.starts_with(root) {
+        return false;
+    }
+    let Ok(entries) = file_system::read_dir(&series_root) else {
+        return false;
+    };
+    for entry in entries.flatten().take(MAX_SERIES) {
+        let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+            continue;
+        };
+        if path_parts(&name).is_err() {
+            continue;
+        }
+        let Ok(series) = canonical(&entry.path()) else {
+            continue;
+        };
+        if series == series_root || !series.starts_with(&series_root) {
+            continue;
+        }
+        let Ok(manifest) = canonical(&series.join("campaign.ini")) else {
+            continue;
+        };
+        if manifest.starts_with(&series) && file_system::is_file(&manifest) {
+            return true;
+        }
+    }
+    false
 }
 
 fn theme_entry(value: &str) -> Option<(&str, &str)> {
@@ -1205,6 +1253,38 @@ mod tests {
                 .iter()
                 .any(|r| r.scenario.to_ascii_lowercase().contains("broken")),
             "keys following a malformed `[Malformed` header must not bleed into [Basic]"
+        );
+    }
+}
+
+#[cfg(all(test, tests_assets))]
+mod authored_campaign_root_tests {
+    use super::*;
+
+    #[test]
+    fn selected_mod_with_only_campaign_manifests_keeps_a_campaign_root() {
+        let dir = tempfile::tempdir().unwrap();
+        let series = dir.path().join("campaigns").join("storm-eye");
+        std::fs::create_dir_all(&series).unwrap();
+        std::fs::write(
+            series.join("campaign.ini"),
+            "[Stage Opening]\\nMap=opening.map\\n",
+        )
+        .unwrap();
+
+        let selected = ClientInstall::read_for_mod_with_resource_dlls(dir.path())
+            .unwrap()
+            .0
+            .expect("manifest-only MOD must retain its campaign root");
+        assert_eq!(selected.campaigns, Some(Vec::new()));
+        assert_eq!(
+            selected.campaign_root(),
+            Some(canonical(dir.path()).unwrap().as_path())
+        );
+
+        assert!(
+            ClientInstall::read(dir.path()).unwrap().is_none(),
+            "ordinary probing must not turn an unselected folder into a client install"
         );
     }
 }

@@ -244,6 +244,201 @@ fn mix_label(file: &str) -> String {
     format!("mix:{}", file.to_ascii_lowercase())
 }
 
+/// Append stages from the selected MOD's campaigns/<series>/campaign.ini files.
+/// Each row stores a MOD-root-relative map path; the existing campaign launcher
+/// resolves it through ClientCampaign's loose-map directory and starts it as
+/// SessionMode::Campaign (not LAN).
+fn append_mod_campaign_series(client: &mut crate::assets::client_install::ClientInstall) {
+    const MAX_SERIES: usize = 128;
+    const MAX_STAGES: usize = 2048;
+    const CAMPAIGNS_DIR: &str = "campaigns";
+
+    let root = client.root.clone();
+    let had_campaign_catalog = client.campaigns.is_some();
+    let campaigns_root = root.join(CAMPAIGNS_DIR);
+    let Ok(campaigns_root) = crate::util::file_system::canonicalize(&campaigns_root) else {
+        return;
+    };
+    if !campaigns_root.starts_with(&root) {
+        return;
+    }
+    let Ok(entries) = crate::util::file_system::read_dir(&campaigns_root) else {
+        return;
+    };
+    let mut series_entries: Vec<_> = entries.flatten().collect();
+    series_entries.sort_by_key(|entry| entry.file_name());
+
+    let mut rows = client.campaigns.take().unwrap_or_default();
+    let mut seen_scenarios: std::collections::HashSet<String> = rows
+        .iter()
+        .map(|row| row.scenario.replace('\\', "/").to_ascii_lowercase())
+        .collect();
+    let locale = crate::i18n::selected_language();
+    let mut visited_series = 0usize;
+    let mut appended_stages = 0usize;
+
+    for entry in series_entries {
+        if visited_series >= MAX_SERIES {
+            log::warn!("Skipping excess MOD campaign series under {}", campaigns_root.display());
+            break;
+        }
+        let Some(id) = entry.file_name().to_str().map(str::to_owned) else {
+            continue;
+        };
+        if !crate::map::source::is_logical_name(&id) {
+            continue;
+        }
+        let Ok(series) = crate::util::file_system::canonicalize(&entry.path()) else {
+            continue;
+        };
+        if series == campaigns_root || !series.starts_with(&campaigns_root) {
+            continue;
+        }
+        let Ok(manifest_path) =
+            crate::util::file_system::canonicalize(&series.join("campaign.ini"))
+        else {
+            continue;
+        };
+        if !manifest_path.starts_with(&series)
+            || !crate::util::file_system::is_file(&manifest_path)
+        {
+            continue;
+        }
+        visited_series += 1;
+
+        let manifest = match crate::map::campaign_manifest::CampaignManifest::load(&manifest_path) {
+            Ok(manifest) => manifest,
+            Err(error) => {
+                log::warn!("Skipping MOD campaign series {id}: {error}");
+                continue;
+            }
+        };
+        let chapter = manifest.title(&locale).to_owned();
+
+        for (stage_index, stage) in manifest.stages.iter().enumerate() {
+            if appended_stages >= MAX_STAGES {
+                log::warn!("Skipping excess MOD campaign stages under {}", campaigns_root.display());
+                break;
+            }
+            let map = stage.map.replace('\\', "/");
+            let scenario = format!("{CAMPAIGNS_DIR}/{id}/{map}");
+            if !crate::map::source::is_logical_name(&scenario) {
+                continue;
+            }
+            let Ok(Some(map_path)) =
+                crate::assets::client_install::resolve_client_file(&root, &scenario)
+            else {
+                log::warn!(
+                    "Skipping missing MOD campaign map {}",
+                    scenario
+                );
+                continue;
+            };
+            // A campaign map must remain inside its own series. This also
+            // rejects symlinks that escape the series directory.
+            if !map_path.starts_with(&series)
+                || !crate::util::file_system::is_file(&map_path)
+            {
+                log::warn!("Skipping MOD campaign map outside its series: {scenario}");
+                continue;
+            }
+            let normalized = scenario.to_ascii_lowercase();
+            if !seen_scenarios.insert(normalized) {
+                continue;
+            }
+            let mut row_id = format!("MODC{visited_series:03}_{stage_index:03}");
+            let mut suffix = 1usize;
+            while rows.iter().any(|row| row.id.eq_ignore_ascii_case(&row_id)) {
+                row_id = format!("MODC{visited_series:03}_{stage_index:03}_{suffix}");
+                suffix += 1;
+            }
+            rows.push(crate::assets::client_install::ClientCampaign {
+                id: row_id,
+                chapter: chapter.clone(),
+                group: "自定义战役".to_owned(),
+                description: stage.title(&locale).to_owned(),
+                scenario,
+                loose_scenario: true,
+                cd: 0,
+                final_movie: "none".to_owned(),
+                enabled: true,
+                no_difficulty: false,
+                build_off_ally: false,
+            });
+            appended_stages += 1;
+        }
+    }
+
+    client.campaigns = (had_campaign_catalog || !rows.is_empty()).then_some(rows);
+}
+
+#[cfg(all(test, tests_app_leaf))]
+mod mod_campaign_series_tests {
+    use super::*;
+
+    #[test]
+    fn selected_mod_campaign_manifest_stages_become_single_player_catalog_rows() {
+        let dir = tempfile::tempdir().unwrap();
+        let series = dir.path().join("campaigns").join("storm-eye");
+        std::fs::create_dir_all(series.join("maps")).unwrap();
+        std::fs::write(series.join("maps/opening.map"), "[Map]\n[Basic]\n").unwrap();
+        std::fs::write(series.join("maps/finale.map"), "[Map]\n[Basic]\n").unwrap();
+        std::fs::write(
+            series.join("campaign.ini"),
+            "[Campaign]\nTitle=Storm Eye\nTitle.zh-CN=风暴之眼\n[Stage Opening]\nMap=maps/opening.map\nTitle=Opening\n[Stage Finale]\nMap=maps/finale.map\nTitle=Finale\n",
+        )
+        .unwrap();
+
+        let mut client = crate::assets::client_install::ClientInstall {
+            maps: Vec::new(),
+            modes: Vec::new(),
+            campaigns: Some(Vec::new()),
+            theme: Default::default(),
+            root: std::fs::canonicalize(dir.path()).unwrap(),
+            owns_skirmish: false,
+        };
+        append_mod_campaign_series(&mut client);
+
+        let rows = client.campaigns.as_ref().unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].chapter, "风暴之眼");
+        assert_eq!(rows[0].group, "自定义战役");
+        assert_eq!(rows[0].description, "Opening");
+        assert_eq!(rows[0].scenario, "campaigns/storm-eye/maps/opening.map");
+        assert!(rows[0].loose_scenario && rows[0].enabled);
+        assert_eq!(rows[1].description, "Finale");
+        assert_eq!(rows[1].scenario, "campaigns/storm-eye/maps/finale.map");
+        assert!(rows[1].loose_scenario && rows[1].enabled);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn campaign_manifest_maps_cannot_escape_their_series_through_symlinks() {
+        let dir = tempfile::tempdir().unwrap();
+        let series = dir.path().join("campaigns").join("safe");
+        std::fs::create_dir_all(&series).unwrap();
+        std::fs::write(dir.path().join("outside.map"), "[Map]\n").unwrap();
+        std::fs::write(
+            series.join("campaign.ini"),
+            "[Stage Opening]\nMap=opening.map\n",
+        )
+        .unwrap();
+        std::os::unix::fs::symlink(dir.path().join("outside.map"), series.join("opening.map"))
+            .unwrap();
+
+        let mut client = crate::assets::client_install::ClientInstall {
+            maps: Vec::new(),
+            modes: Vec::new(),
+            campaigns: Some(Vec::new()),
+            theme: Default::default(),
+            root: std::fs::canonicalize(dir.path()).unwrap(),
+            owns_skirmish: false,
+        };
+        append_mod_campaign_series(&mut client);
+        assert!(client.campaigns.as_ref().unwrap().is_empty());
+    }
+}
+
 impl ProcessAudioCatalog {
     pub fn sounds(&self) -> &crate::rules::sound_ini::SoundRegistry {
         self.definitions.sounds()
@@ -297,8 +492,16 @@ impl ProcessAssets {
 
     pub fn with_resources(
         mut self,
-        resources: crate::assets::mod_definition::ResourceConfig,
+        mut resources: crate::assets::mod_definition::ResourceConfig,
     ) -> Self {
+        // A selected MOD may carry campaign.ini series alongside the usual
+        // Battle*.ini client catalog. Flatten those authored stages into the
+        // same ordered row type used by the existing single-player selector.
+        if let Some(client) = resources.client_install.take() {
+            let mut client = (*client).clone();
+            append_mod_campaign_series(&mut client);
+            resources.client_install = Some(std::sync::Arc::new(client));
+        }
         self.resources = resources;
         self
     }
@@ -315,6 +518,14 @@ impl ProcessAssets {
         &self,
     ) -> Option<&[crate::assets::client_install::ClientCampaign]> {
         self.resources.client_install.as_ref()?.campaigns.as_deref()
+    }
+
+    /// Root directory used to resolve loose missions from the selected MOD.
+    pub fn client_campaign_root(&self) -> Option<&std::path::Path> {
+        self.resources
+            .client_install
+            .as_ref()
+            .and_then(crate::assets::client_install::ClientInstall::campaign_root)
     }
 
     pub fn uses_client_catalog(&self) -> bool {
