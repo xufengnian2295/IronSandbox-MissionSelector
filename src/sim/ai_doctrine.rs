@@ -3580,6 +3580,36 @@ mod tests {
     }
 
     #[test]
+    fn dragon_lady_presets_are_exposed_by_rules_aware_catalog_for_all_four_sides() {
+        let rules = RuleSet::from_ini(&crate::rules::ini_parser::IniFile::from_str(
+            "[Countries]\n0=Americans\n1=Russians\n2=YuriCountry\n",
+        ))
+        .expect("vanilla faction rules");
+
+        for (side, id) in [
+            "dragon_lady_allied",
+            "dragon_lady_soviet",
+            "dragon_lady_yuri",
+            "dragon_lady_side4",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let side = side as i32;
+            assert!(
+                presets_for_side_for_rules(side, &rules).any(|preset| preset.id == id),
+                "Dragon Lady preset {id} missing from side {side} catalog"
+            );
+            assert_eq!(
+                find_doctrine_preset_for_rules(id, &rules)
+                    .expect("rules-aware Dragon Lady lookup")
+                    .side_index,
+                side
+            );
+        }
+    }
+
+    #[test]
     fn toml_parser_accepts_bom_require_all_types_tuning_and_rejects_malformed_input() {
         let sample = "\u{feff}# UTF-8 BOM + comment\n\
             profile_set = \"four_side\"\n\
