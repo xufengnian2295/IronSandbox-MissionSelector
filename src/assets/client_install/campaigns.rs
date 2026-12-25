@@ -841,7 +841,10 @@ impl CampaignReader<'_> {
                 let title = if title.trim().is_empty() { id.as_str() } else { title.trim() };
                 let mod_identity = ini
                     .value(id, "Mod")
-                    .or_else(|| ini.value(id, "DefaultMod"))
+                    .filter(|value| !value.trim().is_empty())
+                    .map(identity_leaf);
+                let default_mod_identity = ini
+                    .value(id, "DefaultMod")
                     .filter(|value| !value.trim().is_empty())
                     .map(identity_leaf);
                 let mission_identity = ini
@@ -857,6 +860,7 @@ impl CampaignReader<'_> {
                 let matches_active_mod = !has_explicit_pack_identity
                     || mod_identity
                         .iter()
+                        .chain(default_mod_identity.iter())
                         .chain(mission_identity.iter())
                         .any(|identity| active_mod_names.contains(identity));
                 if !matches_active_mod {
