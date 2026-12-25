@@ -905,10 +905,6 @@ impl CampaignReader<'_> {
                 if has_explicit_pack_identity && pack_id.is_empty() && packs.len() != 1 {
                     continue;
                 }
-                self.visited_rows = self.visited_rows.saturating_add(1);
-                if self.visited_rows > MAX_BATTLE_ROWS {
-                    return Err("Too many selectable missions across MOD task-pack catalogs".into());
-                }
                 let mission_dir = pack_mission_dirs
                     .get(&pack_id.to_ascii_lowercase())
                     .map(String::as_str);
@@ -949,6 +945,10 @@ impl CampaignReader<'_> {
                 let normalized = scenario.replace('\\', "/").to_ascii_lowercase();
                 if !seen_scenarios.insert(normalized) {
                     continue;
+                }
+                self.visited_rows = self.visited_rows.saturating_add(1);
+                if self.visited_rows > MAX_BATTLE_ROWS {
+                    return Err("Too many selectable missions across MOD task-pack catalogs".into());
                 }
                 let chapter = pack_titles
                     .get(&pack_id.to_ascii_lowercase())
