@@ -156,10 +156,9 @@ pub(crate) struct ProbeCampaign {
     pub description: String,
     /// `DebugOnly=yes`: the retail campaign menu does not offer it.
     pub debug_only: bool,
-    /// The missions a won campaign passes through, as victory continues it:
-    /// `scenario`, then the choice in the MAPSELMD file the INI roots name
-    /// after each mission, until a mission is `OneTimeOnly`/`EndOfGame` or
-    /// names no next stage.
+    /// Every mission reachable from this campaign's first Scenario through
+    /// the authored MAPSELMD choices. This is a launcher catalog of possible
+    /// branches, not a prediction of the single route a player will take.
     pub missions: Vec<ProbeMission>,
 }
 
