@@ -1381,7 +1381,117 @@ fn ai_building_queue_clamps_a_corrupt_save_length() {
 }
 
 #[test]
-fn trainer_ai_sw_disabled_defers_sw_and_blocks_enemy_sw_mutation_injection() {
+fn dragon_lady_defers_superweapon_and_builds_power_plant_when_no_power_state_exists() {
+    use crate::sim::cheats::DebugSessionContext;
+    use crate::sim::ai_doctrine::{AiDoctrineState, AiSpawnAllegiance};
+
+    let rules = RuleSet::from_ini(&IniFile::from_str(
+        "[AI]\nBuildConst=NACNST\nBuildPower=NAPOWR\n\
+         [Countries]\n0=Americans\n1=Russians\n\
+         [Americans]\nSide=GDI\n[Russians]\nSide=Nod\n\
+         [SuperWeaponTypes]\n0=NukeSpecial\n\
+         [NukeSpecial]\nType=MultiMissile\nRechargeTime=5\n\
+         [BuildingTypes]\n0=NACNST\n1=NATESTTECH\n2=NAMISL\n3=NAPOWR\n\
+         [NACNST]\nStrength=1000\nCost=2500\nOwner=Americans,Russians\nConstructionYard=yes\nFactory=BuildingType\nTechLevel=1\n\
+         [NATESTTECH]\nStrength=800\nCost=2000\nOwner=Russians\nTechLevel=8\nAIBasePlanningSide=1\n\
+         [NAMISL]\nStrength=1000\nCost=5000\nOwner=Russians\nSuperWeapon=NukeSpecial\nTechLevel=10\n\
+         [NAPOWR]\nStrength=750\nCost=600\nPower=200\nOwner=Russians\nTechLevel=1\nAIBasePlanningSide=1\n\
+         [Clear]\nBuildable=yes\n",
+    ))
+    .unwrap();
+
+    let mut sim = Simulation::with_seed(43);
+    crate::sim::arena_fixture::flat_ground(&mut sim, &rules);
+    sim.set_debug_session_context(DebugSessionContext::Offline);
+
+    let us = sim.interner.intern("Americans");
+    let su = sim.interner.intern("Russians");
+    sim.houses
+        .register(HouseState::new(us, 0, Some(us), true, 10_000, 10));
+    sim.houses
+        .register(HouseState::new(su, 1, Some(su), false, 10_000, 10));
+    sim.session.set_current_house_for_test(Some(us));
+
+    sim.spawn_object("NACNST", "Russians", 12, 12, 0, &rules).unwrap();
+    sim.spawn_object("NATESTTECH", "Russians", 16, 12, 0, &rules).unwrap();
+
+    let house_idx = AiDoctrineState::house_index_of(&sim.houses, su).unwrap();
+    sim.debug_tools.helper_ai_houses.push(su);
+    sim.debug_tools.ai_doctrine.assign_house_doctrine(
+        house_idx,
+        "dragon_lady_soviet",
+        AiSpawnAllegiance::EnemyReinforcement,
+    );
+
+    let namisl = rules.building_type_index("NAMISL").unwrap();
+    let napowr = rules.building_type_index("NAPOWR").unwrap();
+    sim.houses
+        .get_mut(&su)
+        .unwrap()
+        .base_plan_mut()
+        .set_nodes_for_test(vec![
+            BasePlanNode {
+                type_or_control: namisl,
+                packed_cell: 0,
+                filled: false,
+                retry_count: 0,
+            },
+            BasePlanNode {
+                type_or_control: napowr,
+                packed_cell: 0,
+                filled: false,
+                retry_count: 0,
+            },
+        ]);
+
+    let choose = |sim: &mut Simulation| {
+        choose_building(
+            sim.playfield_bounds(),
+            sim.playfield_size_height(),
+            sim.object_placement_scope_depth(),
+            &sim.substrate,
+            &sim.interner,
+            &sim.type_tech_levels,
+            &sim.production,
+            &sim.terrain_objects,
+            &sim.session,
+            &sim.debug_tools,
+            &mut sim.scenario_rng,
+            &mut sim.houses,
+            sim.map.zone_grid.as_ref(),
+            sim.map.path_grid.as_deref(),
+            sim.map.resolved_terrain.as_ref(),
+            sim.map.overlay_grid.as_ref(),
+            &sim.power_states,
+            &sim.trigger_runtime,
+            &sim.ext_modules,
+            &rules,
+            su,
+            None,
+        );
+    };
+
+    choose(&mut sim);
+    assert_eq!(
+        sim.houses[&su].ai_production().building_choice,
+        -1,
+        "Dragon Lady must defer the nuke while no usable power state exists"
+    );
+    assert_eq!(
+        sim.houses[&su].base_plan().nodes().last().unwrap().type_or_control,
+        namisl,
+        "the blocked superweapon should move behind the power plant"
+    );
+
+    choose(&mut sim);
+    assert_eq!(
+        sim.houses[&su].ai_production().building_choice,
+        napowr,
+        "Dragon Lady should select the available power plant next"
+    );
+}
+
+/#\[test\]\r?\nfn trainer_ai_sw_disabled_defers_sw_and_blocks_enemy_sw_mutation_injection\(\) \{/
     use crate::sim::cheats::DebugSessionContext;
 
     let rules = RuleSet::from_ini(&IniFile::from_str(
