@@ -44,7 +44,7 @@
 
 ## 从 MOD 自动刷新战役列表
 
-本分支额外提供 `Refresh-VERA20kCampaigns.ps1`，用 IronSandbox 自己的 `--probe` 接口读取所选 MOD 的任务目录，再生成 CnCNet 的任务列表。脚本不会只取顶层战役的第一关：它会按探测结果顺序展开每条战役的 `missions`，将每个具体 `Scenario`（MAP 文件）登记为独立选项；已由导入任务目录提供的单关条目也会原样登记。重复的 Scenario 只保留第一次出现，`DebugOnly=yes` 的战役不加入零售选关列表。
+本分支额外提供 `Refresh-VERA20kCampaigns.ps1`，用 IronSandbox 自己的 `--probe` 接口读取所选 MOD 的任务目录，再生成 CnCNet 的任务列表。对标准战役目录，探测器会从首关出发遍历 MAPSELMD 中所有可达的数字选项分支；`OneTimeOnly`／`EndOfGame` 会终止该路线，`SkipMapSelect` 则只保留与地图 `NextScenario`／`AltNextScenario` 相符的已登记目标。每个具体 `Scenario`（MAP 文件）登记为独立选项，循环和重复地图只保留首次出现；已由导入任务目录提供的单关条目也会原样登记，`DebugOnly=yes` 的战役不加入零售选关列表。
 
 当前适配将这些任务平铺显示在 CnCNet 战役列表中。它不会为未知任务写入 `Side` 或 `SideName`：CnCNet 的 `Side` 是任务启动时使用的游戏侧索引，`SideName` 是图标资源前缀，都不是任务分组字段。缺少可靠来源时不猜测阵营，也不伪造图标。CnCNet 的任务分组另有 `Tags`／Campaign Tag Selector 机制；本次改动尚未启用这套分组 UI。
 
@@ -59,7 +59,7 @@
 
 确认探测到的关卡数量和目标路径后，移除 `-WhatIf` 再运行。刷新前会核对安装收据中的文件哈希；如果战役目录已被手工修改，脚本会停止，不覆盖改动。刷新成功后会同步更新收据，之后仍可用原来的 Restore 操作安全还原。每次切换 MOD 后重新运行一次，重启 CnCNet 客户端即可读取新目录。
 
-这一步只负责把引擎已识别的任务呈现在 CnCNet 战役选择器中。能否实际启动仍取决于该 MOD 的地图资源、规则和触发器是否受 IronSandbox 支持；探测结果不等于完整兼容认证。当前适配仍是单机启动器，不会恢复 CnCNet 联机、LAN、观战或原版存档功能。
+这一步只负责把引擎已识别的任务呈现在 CnCNet 战役选择器中。当前不递归扫描 MOD 任意目录中的未登记 MAP，也无法从 MIX 的哈希索引反推出没有名字目录项的 MAP 文件名；客户端导入目录现有的 loose-map 补充扫描仍限于 `Missions*`／`Custom_Missions*` 子目录。能否实际启动仍取决于该 MOD 的地图资源、规则和触发器是否受 IronSandbox 支持；探测结果不等于完整兼容认证。当前适配仍是单机启动器，不会恢复 CnCNet 联机、LAN、观战或原版存档功能。
 
 ## 自定义战役
 
