@@ -39,7 +39,7 @@ jobs:
         run: cargo test -p vera20k-assets --lib --features "test-focus tests-assets" explicit_mod_loading_keeps_loose_custom_missions_selectable
 
       - name: Test MAPSELMD branch enumeration
-        run: cargo test --lib --features "test-focus tests-app-frontend" map_select_destinations_returns_every_choice_in_numeric_order
+        run: cargo test -p vera20k-app-frontend --lib --features "test-focus tests-app-frontend-pages" map_select_destinations_returns_every_choice_in_numeric_order
 
       - name: Build release executable
         run: cargo build --release --no-default-features --bin IronSandbox
