@@ -741,10 +741,67 @@ impl CampaignReader<'_> {
                 return Err("Too many [Battles] rows across MOD task-pack catalogs".into());
             }
 
+            let mut active_mod_names = std::collections::HashSet::new();
+            if let Some(name) = self.root.file_name() {
+                active_mod_names.insert(name.to_string_lossy().to_ascii_lowercase());
+            }
+            if let Ok(mod_ini) = ClientIni::read(&self.root.join("mod.ini"))
+                && let Some(name) = mod_ini.value("Mod", "Name")
+                && !name.trim().is_empty()
+            {
+                active_mod_names.insert(name.trim().to_ascii_lowercase());
+            }
+            let identity_leaf = |value: &str| {
+                value
+                    .trim()
+                    .replace('\\', "/")
+                    .trim_end_matches('/')
+                    .rsplit('/')
+                    .next()
+                    .unwrap_or("")
+                    .to_ascii_lowercase()
+            };
+            let has_explicit_pack_identity = packs.iter().any(|(id, _)| {
+                ini.value(id, "Mod").is_some_and(|value| !value.trim().is_empty())
+                    || ini.value(id, "Mission").is_some_and(|value| {
+                        let first = value.trim().replace('\\', "/");
+                        first
+                            .split('/')
+                            .next()
+                            .is_some_and(|part| part.eq_ignore_ascii_case("Mod&AI") || part.eq_ignore_ascii_case("Mods"))
+                    })
+            });
+            let mut selected_pack_ids = std::collections::HashSet::new();
+            let mut selected_pack_count = 0usize;
             let mut pack_titles = BTreeMap::new();
             let mut pack_mission_dirs = BTreeMap::new();
             for (id, title) in &packs {
                 let title = if title.trim().is_empty() { id.as_str() } else { title.trim() };
+                let mod_identity = ini
+                    .value(id, "Mod")
+                    .filter(|value| !value.trim().is_empty())
+                    .map(identity_leaf);
+                let mission_identity = ini
+                    .value(id, "Mission")
+                    .filter(|value| {
+                        let first = value.trim().replace('\\', "/");
+                        first
+                            .split('/')
+                            .next()
+                            .is_some_and(|part| part.eq_ignore_ascii_case("Mod&AI") || part.eq_ignore_ascii_case("Mods"))
+                    })
+                    .map(identity_leaf);
+                let matches_active_mod = !has_explicit_pack_identity
+                    || mod_identity
+                        .iter()
+                        .chain(mission_identity.iter())
+                        .any(|identity| active_mod_names.contains(identity));
+                if !matches_active_mod {
+                    continue;
+                }
+                selected_pack_count += 1;
+                selected_pack_ids.insert(id.to_ascii_lowercase());
+                selected_pack_ids.insert(title.to_ascii_lowercase());
                 pack_titles.insert(id.to_ascii_lowercase(), title.to_owned());
                 pack_titles.insert(title.to_ascii_lowercase(), title.to_owned());
                 if let Some(directory) = ini.value(id, "Mission").filter(|value| !value.trim().is_empty()) {
@@ -753,8 +810,12 @@ impl CampaignReader<'_> {
                     pack_mission_dirs.insert(title.to_ascii_lowercase(), directory);
                 }
             }
+            if selected_pack_count == 0 {
+                continue;
+            }
             let fallback_chapter = packs
-                .first()
+                .iter()
+                .find(|(id, _)| selected_pack_ids.contains(&id.to_ascii_lowercase()))
                 .map(|(id, title)| if title.trim().is_empty() { id.as_str() } else { title.trim() })
                 .unwrap_or("MOD Campaigns")
                 .to_owned();
@@ -772,6 +833,15 @@ impl CampaignReader<'_> {
                 }
 
                 let pack_id = ini.value(id, "MissionPack").unwrap_or("");
+                if has_explicit_pack_identity
+                    && !pack_id.is_empty()
+                    && !selected_pack_ids.contains(&pack_id.to_ascii_lowercase())
+                {
+                    continue;
+                }
+                if has_explicit_pack_identity && pack_id.is_empty() && selected_pack_count != 1 {
+                    continue;
+                }
                 let mission_dir = pack_mission_dirs
                     .get(&pack_id.to_ascii_lowercase())
                     .map(String::as_str);
