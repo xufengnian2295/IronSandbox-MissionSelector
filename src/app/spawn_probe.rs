@@ -894,8 +894,10 @@ fn mission_catalog(
         let (Some(mapsel), Some(side)) = (mapsel, side) else {
             continue;
         };
-        let mut destinations = map_select_destinations(mapsel, side, &current);
-        if basic.skip_map_select.unwrap_or(false) {
+        let skip_map_select = basic.skip_map_select.unwrap_or(false);
+        let mut destinations =
+            map_select_destinations(mapsel, side, &current, skip_map_select);
+        if skip_map_select {
             let allowed = [
                 basic.next_scenario.as_deref(),
                 basic.alt_next_scenario.as_deref(),
