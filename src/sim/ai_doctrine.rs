@@ -2509,7 +2509,15 @@ pub fn find_doctrine_preset_for_rules(
     id: &str,
     rules: &RuleSet,
 ) -> Option<&'static AiDoctrinePreset> {
-    find_preset_in_catalog(loaded_ai_catalog(), matched_custom_pack(rules), id)
+    find_preset_in_catalog(loaded_ai_catalog(), matched_custom_pack(rules), id).or_else(|| {
+        // Dragon Lady's attribute-driven baseline is universal: keep it selectable even when
+        // a MOD-specific four-side pack replaces the normal faction doctrine catalog.
+        all_yr_vanilla_presets()
+            .iter()
+            .find(|preset| {
+                preset.id.starts_with("dragon_lady_") && preset.id.eq_ignore_ascii_case(id)
+            })
+    })
 }
 
 /// Look up an AI doctrine preset by its stable string ID across loaded TOML
@@ -2550,10 +2558,24 @@ pub fn presets_for_side_for_rules(
     rules: &RuleSet,
 ) -> impl Iterator<Item = &'static AiDoctrinePreset> {
     let clamped = side_index.clamp(0, 3);
-    let slice = matched_custom_pack(rules)
-        .filter(|p| p.presets.iter().any(|pr| pr.side_index == clamped))
-        .map_or_else(all_yr_vanilla_presets, |p| p.presets);
-    slice.iter().filter(move |p| p.side_index == clamped)
+    let custom_pack = matched_custom_pack(rules)
+        .filter(|p| p.presets.iter().any(|pr| pr.side_index == clamped));
+    let slice = custom_pack.map_or_else(all_yr_vanilla_presets, |p| p.presets);
+    let faction_presets = slice.iter().filter(move |p| p.side_index == clamped);
+
+    // A matched MOD pack replaces generic faction presets, but Dragon Lady's four
+    // attribute-driven entries remain available as a universal, no-hardcoded-ID option.
+    let dragon_lady_fallbacks = custom_pack.into_iter().flat_map(move |pack| {
+        all_yr_vanilla_presets().iter().filter(move |preset| {
+            preset.side_index == clamped
+                && preset.id.starts_with("dragon_lady_")
+                && !pack
+                    .presets
+                    .iter()
+                    .any(|candidate| candidate.id.eq_ignore_ascii_case(preset.id))
+        })
+    });
+    faction_presets.chain(dragon_lady_fallbacks)
 }
 
 /// Emergency static fallback preset used only if the embedded catalog ever
