@@ -24,7 +24,7 @@ artillery = 65
 anti_air = 70
 fighter = 45
 bomber = 45
-superweapon = 35
+superweapon = 20
 
 [[presets]]
 id = "dragon_lady_soviet"
@@ -43,7 +43,7 @@ artillery = 65
 anti_air = 70
 fighter = 45
 bomber = 45
-superweapon = 35
+superweapon = 20
 
 [[presets]]
 id = "dragon_lady_yuri"
@@ -62,7 +62,7 @@ artillery = 65
 anti_air = 70
 fighter = 45
 bomber = 45
-superweapon = 35
+superweapon = 20
 
 [[presets]]
 id = "dragon_lady_side4"
@@ -81,4 +81,4 @@ artillery = 65
 anti_air = 70
 fighter = 45
 bomber = 45
-superweapon = 35
+superweapon = 20
