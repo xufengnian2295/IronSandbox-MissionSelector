@@ -693,10 +693,16 @@ impl CampaignReader<'_> {
             }
 
             let mut pack_titles = BTreeMap::new();
+            let mut pack_mission_dirs = BTreeMap::new();
             for (id, title) in &packs {
                 let title = if title.trim().is_empty() { id.as_str() } else { title.trim() };
                 pack_titles.insert(id.to_ascii_lowercase(), title.to_owned());
                 pack_titles.insert(title.to_ascii_lowercase(), title.to_owned());
+                if let Some(directory) = ini.value(id, "Mission").filter(|value| !value.trim().is_empty()) {
+                    let directory = directory.trim().replace('\\', "/");
+                    pack_mission_dirs.insert(id.to_ascii_lowercase(), directory.clone());
+                    pack_mission_dirs.insert(title.to_ascii_lowercase(), directory);
+                }
             }
             let fallback_chapter = packs
                 .first()
@@ -716,20 +722,48 @@ impl CampaignReader<'_> {
                     continue;
                 }
 
-                let (scenario, loose_scenario, available) = match resolve_file(self.root, scenario) {
-                    Ok(Some(path)) => (relative_file_name(self.root, &path)?, true, true),
-                    Ok(None) if !scenario.contains(['/', '\\']) => (scenario.to_owned(), false, true),
-                    Ok(None) => (scenario.replace('\\\\', "/"), true, false),
+                let pack_id = ini.value(id, "MissionPack").unwrap_or("");
+                let mission_dir = pack_mission_dirs
+                    .get(&pack_id.to_ascii_lowercase())
+                    .map(String::as_str);
+                let resolved = match resolve_file(self.root, scenario) {
+                    Ok(Some(path)) => Some(path),
+                    Ok(None) => {
+                        let candidate = mission_dir.map(|directory| {
+                            format!(
+                                "{}/{}",
+                                directory.trim_end_matches(['/', '\\']),
+                                scenario.trim_start_matches(['/', '\\'])
+                            )
+                        });
+                        match candidate.as_deref().map(|name| resolve_file(self.root, name)) {
+                            Some(Ok(Some(path))) => Some(path),
+                            Some(Err(error)) => {
+                                log::warn!("Ignoring invalid Mission= path for {scenario:?}: {error}");
+                                None
+                            }
+                            _ => None,
+                        }
+                    }
                     Err(error) => {
                         log::warn!("Skipping invalid task-pack scenario {scenario:?}: {error}");
                         continue;
                     }
                 };
+                let (scenario, loose_scenario, available) = if let Some(path) = resolved {
+                    (relative_file_name(self.root, &path)?, true, true)
+                } else if !scenario.contains(['/', '\\']) {
+                    // A bare Scenario may be stored in a MIX archive rather than
+                    // as a loose file. Keep its logical name when neither the
+                    // package root nor its authored Mission= directory has it.
+                    (scenario.to_owned(), false, true)
+                } else {
+                    (scenario.replace('\\', "/"), true, false)
+                };
                 let normalized = scenario.replace('\\', "/").to_ascii_lowercase();
                 if !seen_scenarios.insert(normalized) {
                     continue;
                 }
-                let pack_id = ini.value(id, "MissionPack").unwrap_or("");
                 let chapter = pack_titles
                     .get(&pack_id.to_ascii_lowercase())
                     .map(String::as_str)
