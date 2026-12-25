@@ -74,6 +74,14 @@ pub(super) fn read(
         }
     }
 
+    // Reunion-style MOD task packs register their missions separately from
+    // the game's native BATTLEMD.INI. When present, use that authored roster
+    // as the selector source rather than flattening every loose MAP file.
+    if catalog.append_task_pack_catalogs()? {
+        append_loose_custom_missions(root.as_path(), &mut catalog.rows);
+        return Ok(Some(catalog.rows));
+    }
+
     // Classic RA2/YR mods commonly keep their native campaign roster in
     // the game root's BATTLEMD.ini. Prefer it over generic CnCNet campaign
     // fallbacks so unrelated Battle*.ini files cannot be merged into it.
@@ -389,6 +397,66 @@ mod loose_custom_mission_tests {
     use super::*;
 
     #[test]
+    fn discovers_reunion_task_pack_catalogs_and_groups_by_side() {
+        let dir = std::env::temp_dir().join(format!(
+            "vera20k_reunion_taskpacks_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let cp = dir.join("Maps").join("Cp");
+        std::fs::create_dir_all(&cp).unwrap();
+        std::fs::write(dir.join("RSOV05.MAP"), "[Map]\\n[Basic]\\nPlayer=Americans\\n").unwrap();
+        std::fs::write(dir.join("RSOV06.MAP"), "[Map]\\n[Basic]\\nPlayer=Americans\\n").unwrap();
+        std::fs::write(
+            cp.join("battle123.ini"),
+            "[MissionPack]\\nKutuzov=库图佐夫行动\\n\\
+             [Battles]\\n1=KUT01\\n2=KUT02\\n\\
+             [KUT01]\\nScenario=RSOV05.MAP\\nDescription=西进之钥\\nMissionPack=Kutuzov\\nSideName=Soviet\\n\\
+             [KUT02]\\nScenario=RSOV06.MAP\\nDescription=反击\\nMissionPack=Kutuzov\\nSideName=Allied\\n",
+        )
+        .unwrap();
+
+        let rows = read(&dir, &ClientIni::default(), None, true)
+            .unwrap()
+            .unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].chapter, "库图佐夫行动");
+        assert_eq!(rows[0].group, "Soviet");
+        assert_eq!(rows[0].description, "西进之钥");
+        assert_eq!(rows[0].scenario, "RSOV05.MAP");
+        assert!(rows[0].enabled);
+        assert_eq!(rows[1].group, "Allied");
+    }
+
+    #[test]
+    fn task_pack_catalogs_precede_native_battlemd_and_ignore_debug_entries() {
+        let dir = std::env::temp_dir().join(format!(
+            "vera20k_reunion_taskpacks_priority_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let cp = dir.join("Maps").join("Cp");
+        std::fs::create_dir_all(&cp).unwrap();
+        std::fs::write(dir.join("PACK.MAP"), "[Map]\\n[Basic]\\nPlayer=Americans\\n").unwrap();
+        std::fs::write(dir.join("BATTLEMD.INI"), "[Battles]\\n1=VANILLA\\n[VANILLA]\\nScenario=VANILLA.MAP\\n").unwrap();
+        std::fs::write(
+            cp.join("BattlePack.ini"),
+            "[MissionPack]\\nPack=Pack\\n[Battles]\\n1=PACK1\\n2=DEBUG\\n\\
+             [PACK1]\\nScenario=PACK.MAP\\nDescription=Pack Mission\\n\\
+             [DEBUG]\\nScenario=DEBUG.MAP\\nDebugOnly=yes\\n",
+        )
+        .unwrap();
+
+        let rows = read(&dir, &ClientIni::default(), None, true)
+            .unwrap()
+            .unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id, "PACK1");
+    }
+
+    #[test]
     fn discovers_root_battlemd_and_filters_debug_only_entries() {
         let dir = std::env::temp_dir().join(format!(
             "vera20k_root_battlemd_{}",
@@ -521,6 +589,134 @@ struct CampaignReader<'a> {
 }
 
 impl CampaignReader<'_> {
+    /// Read Reunion/RF-Client task-pack catalogs from Maps/Cp/Battle*.ini.
+    /// Each [Battles] row becomes one selectable mission; MissionPack names
+    /// become chapters and SideName is used as the faction filter label.
+    fn append_task_pack_catalogs(&mut self) -> Result<bool, String> {
+        const MAX_TASK_PACK_FILES: usize = 2048;
+        const MAX_TASK_PACK_BYTES: u64 = 64 * 1024 * 1024;
+
+        let directory = self.root.join("Maps").join("Cp");
+        let Ok(entries) = std::fs::read_dir(&directory) else {
+            return Ok(false);
+        };
+        let mut files = Vec::new();
+        for entry in entries.flatten() {
+            let Ok(kind) = entry.file_type() else { continue };
+            if kind.is_symlink() || !kind.is_file() {
+                continue;
+            }
+            let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+            if name.starts_with("battle") && name.ends_with(".ini") {
+                files.push(entry.path());
+                if files.len() > MAX_TASK_PACK_FILES {
+                    return Err("Too many MOD task-pack catalogs under Maps/Cp".into());
+                }
+            }
+        }
+        files.sort();
+
+        let mut total_bytes = 0u64;
+        let mut found = false;
+        let mut seen_scenarios = std::collections::HashSet::new();
+        for row in &self.rows {
+            seen_scenarios.insert(row.scenario.replace('\\', "/").to_ascii_lowercase());
+        }
+
+        for path in files {
+            let size = match std::fs::metadata(&path) {
+                Ok(metadata) => metadata.len(),
+                Err(_) => continue,
+            };
+            total_bytes = total_bytes.saturating_add(size);
+            if total_bytes > MAX_TASK_PACK_BYTES {
+                return Err("MOD task-pack catalogs exceed the 64 MiB scan budget".into());
+            }
+            let ini = match ClientIni::read(&path) {
+                Ok(ini) => ini,
+                Err(error) => {
+                    log::warn!("Skipping invalid MOD task-pack catalog {}: {error}", path.display());
+                    continue;
+                }
+            };
+            let packs = ini.entries("MissionPack");
+            if packs.is_empty() {
+                continue;
+            }
+            let battles = ini.entries("Battles");
+            self.visited_rows = self.visited_rows.saturating_add(battles.len());
+            if self.visited_rows > MAX_BATTLE_ROWS {
+                return Err("Too many [Battles] rows across MOD task-pack catalogs".into());
+            }
+
+            let mut pack_titles = BTreeMap::new();
+            for (id, title) in &packs {
+                let title = if title.trim().is_empty() { id.as_str() } else { title.trim() };
+                pack_titles.insert(id.to_ascii_lowercase(), title.to_owned());
+                pack_titles.insert(title.to_ascii_lowercase(), title.to_owned());
+            }
+            let fallback_chapter = packs
+                .first()
+                .map(|(id, title)| if title.trim().is_empty() { id.as_str() } else { title.trim() })
+                .unwrap_or("MOD Campaigns")
+                .to_owned();
+            let mut header = String::new();
+
+            for (_, id) in battles {
+                if ini.enabled(id, "DebugOnly") || ini.entries(id).is_empty() {
+                    continue;
+                }
+                let description = ini.value(id, "Description").unwrap_or(id).to_owned();
+                let scenario = ini.value(id, "Scenario").unwrap_or_default().trim();
+                if scenario.is_empty() {
+                    header = description;
+                    continue;
+                }
+
+                let (scenario, loose_scenario, available) = match resolve_file(self.root, scenario) {
+                    Ok(Some(path)) => (relative_file_name(self.root, &path)?, true, true),
+                    Ok(None) if !scenario.contains(['/', '\\\\']) => (scenario.to_owned(), false, true),
+                    Ok(None) => (scenario.replace('\\\\', "/"), true, false),
+                    Err(error) => {
+                        log::warn!("Skipping invalid task-pack scenario {scenario:?}: {error}");
+                        continue;
+                    }
+                };
+                let normalized = scenario.replace('\\', "/").to_ascii_lowercase();
+                if !seen_scenarios.insert(normalized) {
+                    continue;
+                }
+                let pack_id = ini.value(id, "MissionPack").unwrap_or("");
+                let chapter = pack_titles
+                    .get(&pack_id.to_ascii_lowercase())
+                    .map(String::as_str)
+                    .filter(|title| !title.is_empty())
+                    .unwrap_or(&fallback_chapter);
+                let group = ini
+                    .value(id, "SideName")
+                    .filter(|value| !value.is_empty())
+                    .or_else(|| ini.value(id, "Group").filter(|value| !value.is_empty()))
+                    .unwrap_or(&header);
+                let enabled = ini.value(id, "Enabled").is_none() || ini.enabled(id, "Enabled");
+                self.rows.push(ClientCampaign {
+                    id: id.clone(),
+                    chapter: chapter.to_owned(),
+                    group: group.to_owned(),
+                    description,
+                    scenario,
+                    loose_scenario,
+                    cd: ini.value(id, "CD").and_then(|value| value.parse().ok()).unwrap_or(0),
+                    final_movie: ini.value(id, "FinalMovie").unwrap_or("none").to_owned(),
+                    enabled: enabled && available,
+                    no_difficulty: ini.enabled(id, "NoDifficulty"),
+                    build_off_ally: ini.enabled(id, "BuildOffAlly"),
+                });
+                found = true;
+            }
+        }
+        Ok(found)
+    }
+
     fn append(
         &mut self,
         name: &str,
@@ -567,8 +763,9 @@ impl CampaignReader<'_> {
                 Err(_) => continue,
             };
             let group = ini
-                .value(id, "Group")
+                .value(id, "SideName")
                 .filter(|s| !s.is_empty())
+                .or_else(|| ini.value(id, "Group").filter(|s| !s.is_empty()))
                 .unwrap_or(header);
             let enabled = ini.value(id, "Enabled").is_none() || ini.enabled(id, "Enabled");
             self.rows.push(ClientCampaign {
