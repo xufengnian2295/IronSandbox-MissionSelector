@@ -168,10 +168,10 @@ pub(super) fn read(
     }
 }
 
-/// Purely additive generic probe: scan optional `missions*` / `custom_missions*` subdirectories
-/// under `root` (depth <= 2, capped at 256 files, skipping symlinks) for standalone single-player
-/// `.map` files not already listed by the authored campaign catalog. Returns untouched `rows`
-/// whenever no such loose mission files exist.
+/// Purely additive generic probe: scan likely mission-package directories
+/// (`missions*`, `custom_missions*`, `maps`, `campaigns`, and single-player folders)
+/// under `root` (depth <= 2, capped at 256 files, skipping symlinks) for standalone
+/// single-player `.map` files not already listed by the authored campaign catalog.
 fn append_loose_custom_missions(root: &Path, rows: &mut Vec<ClientCampaign>) {
     use std::collections::HashSet;
 
@@ -188,7 +188,13 @@ fn append_loose_custom_missions(root: &Path, rows: &mut Vec<ClientCampaign>) {
                 return None;
             }
             let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
-            if name.starts_with("missions") || name.starts_with("custom_missions") {
+            if name.starts_with("missions")
+                || name.starts_with("custom_missions")
+                || matches!(
+                    name.as_str(),
+                    "maps" | "campaigns" | "campaign" | "singleplayer" | "single_player"
+                )
+            {
                 Some(entry.path())
             } else {
                 None
@@ -430,6 +436,34 @@ mod loose_custom_mission_tests {
         assert_eq!(rows[0].id, "SOV1");
         assert_eq!(rows[0].scenario, "PACKED.MAP");
         assert!(!rows[0].loose_scenario);
+    }
+
+    #[test]
+    fn probes_singleplayer_maps_in_common_maps_directory() {
+        let dir = std::env::temp_dir().join(format!(
+            "vera20k_maps_folder_missions_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let maps = dir.join("Maps").join("CampaignPack");
+        std::fs::create_dir_all(&maps).unwrap();
+        std::fs::write(
+            maps.join("branch01.map"),
+            "[IsoMapPack5]\\n1=AAAA\\n[Map]\\nSize=0,0,50,50\\n[Basic]\\nName=Branch One\\nPlayer=Americans\\n",
+        )
+        .unwrap();
+        std::fs::write(
+            maps.join("skirmish.map"),
+            "[Map]\\nSize=0,0,50,50\\n[Basic]\\nName=Skirmish\\nPlayer=Americans\\nMultiplayerOnly=yes\\n",
+        )
+        .unwrap();
+        let mut rows = Vec::new();
+        append_loose_custom_missions(&dir, &mut rows);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].scenario, "Maps/CampaignPack/branch01.map");
+        assert_eq!(rows[0].group, "CampaignPack");
+        assert_eq!(rows[0].description, "Branch One");
     }
 
     #[test]
