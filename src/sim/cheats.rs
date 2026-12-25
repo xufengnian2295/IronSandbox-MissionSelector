@@ -4711,30 +4711,34 @@ impl Simulation {
             })
             .unwrap_or(desired);
 
+        let is_dragon_lady = preset.id.starts_with("dragon_lady_");
         let (house_key, ui_label, name_id) = match allegiance {
             AiSpawnAllegiance::AllyHelper => {
                 let (n, key, id) = self.next_unique_dynamic_house_name("AllyAI", 0);
-                (
-                    key,
-                    format!("友军AI #{n} [{}·{}]", country_name, preset.style.short_tag()),
-                    id,
-                )
+                let label = if is_dragon_lady {
+                    format!("龙娘·友方 #{n} [{country_name}]")
+                } else {
+                    format!("友军AI #{n} [{}·{}]", country_name, preset.style.short_tag())
+                };
+                (key, label, id)
             }
             AiSpawnAllegiance::EnemyReinforcement => {
                 let (n, key, id) = self.next_unique_dynamic_house_name("EnemyAI", 1);
-                (
-                    key,
-                    format!("敌军增援 #{n} [{}·{}]", country_name, preset.style.short_tag()),
-                    id,
-                )
+                let label = if is_dragon_lady {
+                    format!("龙娘·敌方 #{n} [{country_name}]")
+                } else {
+                    format!("敌军增援 #{n} [{}·{}]", country_name, preset.style.short_tag())
+                };
+                (key, label, id)
             }
             AiSpawnAllegiance::IndependentWarlord => {
                 let (n, key, id) = self.next_unique_dynamic_house_name("Warlord", 2);
-                (
-                    key,
-                    format!("独立军阀 #{n} [{}·{}]", country_name, preset.style.short_tag()),
-                    id,
-                )
+                let label = if is_dragon_lady {
+                    format!("龙娘·军阀 #{n} [{country_name}]")
+                } else {
+                    format!("独立军阀 #{n} [{}·{}]", country_name, preset.style.short_tag())
+                };
+                (key, label, id)
             }
         };
         let array_index = self.houses.order().len() as i32;
