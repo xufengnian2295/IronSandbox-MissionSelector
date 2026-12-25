@@ -1910,9 +1910,11 @@ fn dynamic_ai_doctrine_choice(
                     continue;
                 }
                 if let Some(eobj) = interner.object_type(e.type_ref(), rules)
+                    && eobj.category == ObjectCategory::Vehicle
                     && !eobj.naval
                     && !eobj.harvester
                     && !eobj.resource_gatherer
+                    && !is_mcv_or_miner(rules, eobj)
                     && !eobj.spawned
                     && !eobj.insignificant
                     && !crate::sim::ai_doctrine::is_auxiliary_support_vehicle(eobj, rules)
