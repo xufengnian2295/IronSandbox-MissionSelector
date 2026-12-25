@@ -405,14 +405,37 @@ mod loose_custom_mission_tests {
         let _ = std::fs::remove_dir_all(&dir);
         let cp = dir.join("Maps").join("Cp");
         std::fs::create_dir_all(&cp).unwrap();
-        std::fs::write(dir.join("RSOV05.MAP"), "[Map]\\n[Basic]\\nPlayer=Americans\\n").unwrap();
-        std::fs::write(dir.join("RSOV06.MAP"), "[Map]\\n[Basic]\\nPlayer=Americans\\n").unwrap();
+        std::fs::write(
+            dir.join("RSOV05.MAP"),
+            "[Map]\n[Basic]\nPlayer=Americans\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("RSOV06.MAP"),
+            "[Map]\n[Basic]\nPlayer=Americans\n",
+        )
+        .unwrap();
         std::fs::write(
             cp.join("battle123.ini"),
-            "[MissionPack]\\nKutuzov=库图佐夫行动\\n\\
-             [Battles]\\n1=KUT01\\n2=KUT02\\n\\
-             [KUT01]\\nScenario=RSOV05.MAP\\nDescription=西进之钥\\nMissionPack=Kutuzov\\nSideName=Soviet\\n\\
-             [KUT02]\\nScenario=RSOV06.MAP\\nDescription=反击\\nMissionPack=Kutuzov\\nSideName=Allied\\n",
+            r#"[MissionPack]
+Kutuzov=库图佐夫行动
+
+[Battles]
+1=KUT01
+2=KUT02
+
+[KUT01]
+Scenario=RSOV05.MAP
+Description=西进之钥
+MissionPack=Kutuzov
+SideName=Soviet
+
+[KUT02]
+Scenario=RSOV06.MAP
+Description=反击
+MissionPack=Kutuzov
+SideName=Allied
+"#,
         )
         .unwrap();
 
@@ -438,13 +461,33 @@ mod loose_custom_mission_tests {
         let _ = std::fs::remove_dir_all(&dir);
         let cp = dir.join("Maps").join("Cp");
         std::fs::create_dir_all(&cp).unwrap();
-        std::fs::write(dir.join("PACK.MAP"), "[Map]\\n[Basic]\\nPlayer=Americans\\n").unwrap();
-        std::fs::write(dir.join("BATTLEMD.INI"), "[Battles]\\n1=VANILLA\\n[VANILLA]\\nScenario=VANILLA.MAP\\n").unwrap();
+        std::fs::write(
+            dir.join("PACK.MAP"),
+            "[Map]\n[Basic]\nPlayer=Americans\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("BATTLEMD.INI"),
+            "[Battles]\n1=VANILLA\n[VANILLA]\nScenario=VANILLA.MAP\n",
+        )
+        .unwrap();
         std::fs::write(
             cp.join("BattlePack.ini"),
-            "[MissionPack]\\nPack=Pack\\n[Battles]\\n1=PACK1\\n2=DEBUG\\n\\
-             [PACK1]\\nScenario=PACK.MAP\\nDescription=Pack Mission\\n\\
-             [DEBUG]\\nScenario=DEBUG.MAP\\nDebugOnly=yes\\n",
+            r#"[MissionPack]
+Pack=Pack
+
+[Battles]
+1=PACK1
+2=DEBUG
+
+[PACK1]
+Scenario=PACK.MAP
+Description=Pack Mission
+
+[DEBUG]
+Scenario=DEBUG.MAP
+DebugOnly=yes
+"#,
         )
         .unwrap();
 
