@@ -517,6 +517,11 @@ pub fn prepare_campaign_startup(
             CampaignSelection::AresListed(index) => (index, settings.difficulty(), None),
             CampaignSelection::Listed(index) => {
                 let row = process_assets.client_campaigns()?.get(index)?;
+                let scenario_directory = if row.loose_scenario {
+                    Some(process_assets.client_install()?.root.clone())
+                } else {
+                    None
+                };
                 (
                     index,
                     if row.no_difficulty {
@@ -530,7 +535,7 @@ pub fn prepare_campaign_startup(
                         ))
                         .max(1),
                         build_off_ally: row.build_off_ally,
-                        scenario_directory: None,
+                        scenario_directory,
                     }),
                 )
             }
