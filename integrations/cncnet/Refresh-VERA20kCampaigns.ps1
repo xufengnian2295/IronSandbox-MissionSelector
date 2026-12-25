@@ -114,11 +114,9 @@ for ($i = 0; $i -lt $missionRows.Count; $i++) {
     $lines.Add("[VERA_MISSION_$('{0:D3}' -f $i)]")
     $lines.Add("Scenario=$($mission.Scenario)")
     $lines.Add("Description=$($mission.Name)")
-    # This adapter exposes all discovered MAPs in one neutral selector group.
-    # Side=0 is the CnCNet group's index, not an assertion that every mission
-    # belongs to the Allied campaign.
-    $lines.Add('Side=0')
-    $lines.Add('SideName=Missions')
+    # Side and SideName are intentionally omitted. In CnCNet, Side is the
+    # in-game side index and SideName is an icon asset prefix, not a category.
+    # Unknown mod metadata must not be mislabeled as Allied or assigned a fake icon.
     $lines.Add('RequiredAddon=true')
 }
 $contents = [string]::Join("`r`n", $lines) + "`r`n"
