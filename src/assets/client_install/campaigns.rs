@@ -241,6 +241,11 @@ fn append_loose_custom_missions(root: &Path, rows: &mut Vec<ClientCampaign>) {
         .collect();
 
     while let Some((dir, depth, group)) = stack.pop() {
+        // A directory with campaign.ini is a structured series. Its stages are
+        // added by the campaign manifest reader, not as unrelated loose maps.
+        if dir.join("campaign.ini").is_file() {
+            continue;
+        }
         let Ok(rd) = std::fs::read_dir(&dir) else {
             continue;
         };
@@ -1052,5 +1057,28 @@ impl CampaignReader<'_> {
             });
         }
         Ok(true)
+    }
+}
+
+#[cfg(all(test, tests_assets))]
+mod campaign_manifest_loose_map_tests {
+    use super::*;
+
+    #[test]
+    fn structured_campaign_maps_are_not_duplicated_as_loose_custom_missions() {
+        let dir = std::env::temp_dir().join(format!(
+            "vera20k_manifest_loose_map_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let series = dir.join("campaigns").join("StormEye");
+        std::fs::create_dir_all(series.join("Maps")).unwrap();
+        std::fs::write(series.join("campaign.ini"), "[Stage Opening]\nMap=Maps/opening.map\n").unwrap();
+        std::fs::write(series.join("Maps/opening.map"), "[Basic]\nPlayer=Americans\n[Map]\n").unwrap();
+
+        let mut rows = Vec::new();
+        append_loose_custom_missions(&dir, &mut rows);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(rows.is_empty(), "manifest stages must be emitted only once");
     }
 }

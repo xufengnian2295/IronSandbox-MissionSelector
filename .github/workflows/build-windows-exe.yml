@@ -31,6 +31,14 @@ jobs:
       - name: Test MOD task-pack catalog parsing
         run: cargo test -p vera20k-assets --lib --features "test-focus tests-assets" task_pack
 
+      - name: Test MOD campaign manifest discovery
+        run: |
+          cargo test -p vera20k-assets --lib --features "test-focus tests-assets" authored_campaign_root
+          cargo test -p vera20k-assets --lib --features "test-focus tests-assets" structured_campaign_maps_are_not_duplicated
+
+      - name: Test single-player MOD campaign catalog rows
+        run: cargo test -p vera20k-app-leaf --lib --features "test-focus tests-app-leaf" selected_mod_campaign_manifest
+
   build:
     name: Build IronSandbox.exe
     runs-on: windows-latest
@@ -62,6 +70,14 @@ jobs:
 
       - name: Test common MOD map-folder discovery
         run: cargo test -p vera20k-assets --lib --features "test-focus tests-assets" probes_singleplayer_maps_in_common_maps_directory
+
+      - name: Test MOD campaign manifest discovery
+        run: |
+          cargo test -p vera20k-assets --lib --features "test-focus tests-assets" authored_campaign_root
+          cargo test -p vera20k-assets --lib --features "test-focus tests-assets" structured_campaign_maps_are_not_duplicated
+
+      - name: Test single-player MOD campaign catalog rows
+        run: cargo test -p vera20k-app-leaf --lib --features "test-focus tests-app-leaf" selected_mod_campaign_manifest
 
       - name: Test MAPSELMD branch enumeration
         run: cargo test -p vera20k-app-frontend --lib --features "test-focus tests-app-frontend-pages" map_select_destinations_returns_every_choice_in_numeric_order
