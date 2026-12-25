@@ -831,6 +831,7 @@ pub enum PanelButton {
     HelperDraftArmy,
     HelperAbsorbAll,
     HelperDismissAll,
+    DeployDragonLady,
     HelperAllySwToggle,
     AiSetAllegiance(AiSpawnAllegiance),
     AiSelectSide(i32),
@@ -1135,6 +1136,7 @@ pub enum CheatPanelAction {
     SetMutIronDurationSecs(u16),
     ArmTeleportSelected,
     DeployHelperAiAtBase,
+    DeployDragonLady,
     ArmDeployHelperAiOnMap,
     CycleHelperAiStance,
     DismissAllDynamicAis,
@@ -1352,6 +1354,7 @@ pub struct PanelLayout {
     pub helper_draft_btn: PanelRect,
     pub helper_absorb_btn: PanelRect,
     pub helper_dismiss_btn: PanelRect,
+    pub dragon_lady_deploy_btn: PanelRect,
     pub ai_matrix_group: PanelRect,
     pub ai_matrix_header: PanelRect,
     pub ai_build_mode_label: PanelRect,
@@ -3150,8 +3153,12 @@ impl CheatPanelData {
 
         let ai_deploy_group =
             PanelRect::new(inner_x, ai_preset_group.bottom() + 6.0 * s, inner_w, 60.0 * s);
-        let ai_deploy_header =
-            PanelRect::new(g_inner_x, ai_deploy_group.y + 5.0 * s, g_inner_w, 16.0 * s);
+        let ai_deploy_header = PanelRect::new(
+            g_inner_x,
+            ai_deploy_group.y + 5.0 * s,
+            g_inner_w - 122.0 * s,
+            16.0 * s,
+        );
         let dep_y = ai_deploy_group.y + 25.0 * s;
         let dep_h = 28.0 * s;
         let w_map = 114.0 * s;
@@ -3168,6 +3175,12 @@ impl CheatPanelData {
             PanelRect::new(helper_draft_btn.right() + small_gap, dep_y, w_abs, dep_h);
         let helper_dismiss_btn =
             PanelRect::new(helper_absorb_btn.right() + small_gap, dep_y, w_dis, dep_h);
+        let dragon_lady_deploy_btn = PanelRect::new(
+            g_inner_x + g_inner_w - 116.0 * s,
+            ai_deploy_group.y + 3.0 * s,
+            116.0 * s,
+            20.0 * s,
+        );
 
         let ai_matrix_group =
             PanelRect::new(inner_x, ai_deploy_group.bottom() + 6.0 * s, inner_w, 118.0 * s);
@@ -3753,6 +3766,7 @@ impl CheatPanelData {
             helper_draft_btn,
             helper_absorb_btn,
             helper_dismiss_btn,
+            dragon_lady_deploy_btn,
             ai_matrix_group,
             ai_matrix_header,
             ai_build_mode_label,
@@ -4236,6 +4250,9 @@ impl CheatPanelData {
                     if rect.contains(px, py) {
                         return Some(HitTarget::Button(PanelButton::AiSelectDoctrineSlot(i)));
                     }
+                }
+                if layout.dragon_lady_deploy_btn.contains(px, py) {
+                    return Some(HitTarget::Button(PanelButton::DeployDragonLady));
                 }
                 for &(mode, rect) in &layout.ai_build_mode_btns {
                     if rect.contains(px, py) {
@@ -5067,6 +5084,7 @@ impl CheatPanelData {
                     Some(CheatPanelAction::SetMutIronDurationSecs(next))
                 }
                 PanelButton::HelperDeployAtBase => Some(CheatPanelAction::DeployHelperAiAtBase),
+                PanelButton::DeployDragonLady => Some(CheatPanelAction::DeployDragonLady),
                 PanelButton::HelperDeployOnMap => Some(CheatPanelAction::ArmDeployHelperAiOnMap),
                 PanelButton::HelperDraftArmy => {
                     Some(CheatPanelAction::Action(TrainerAction::DraftHelperAiArmy))
@@ -6381,6 +6399,8 @@ RechargeTime=1
                         l.ai_doctrine_btns[9].bottom() <= l.ai_preset_group.bottom() + 0.01,
                         "AI doctrine buttons overflow group"
                     );
+                    assert!(l.dragon_lady_deploy_btn.right() <= l.ai_deploy_group.right() + 0.01);
+                    assert!(l.dragon_lady_deploy_btn.bottom() <= l.ai_deploy_group.bottom() + 0.01);
                     assert!(
                         l.ai_beacons_group.bottom() <= bottom_limit + 0.01,
                         "AI beacons group {:?} overlaps bottom limit {}",
@@ -7184,6 +7204,11 @@ RechargeTime=1
         state.pointer_button(doc9.x + 4.0, doc9.y + 4.0, MouseButton::Left, true);
         let (_, act) = state.pointer_button(doc9.x + 4.0, doc9.y + 4.0, MouseButton::Left, false);
         assert!(matches!(act, Some(CheatPanelAction::AiSelectDoctrine(_))));
+
+        let dragon_btn = l.dragon_lady_deploy_btn;
+        state.pointer_button(dragon_btn.x + 4.0, dragon_btn.y + 4.0, MouseButton::Left, true);
+        let (_, act) = state.pointer_button(dragon_btn.x + 4.0, dragon_btn.y + 4.0, MouseButton::Left, false);
+        assert_eq!(act, Some(CheatPanelAction::DeployDragonLady));
 
         let bug_mode = l.ai_build_mode_btns[1].1;
         state.pointer_button(bug_mode.x + 4.0, bug_mode.y + 4.0, MouseButton::Left, true);
