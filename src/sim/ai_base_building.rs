@@ -1089,6 +1089,20 @@ fn dynamic_ai_sw_power_margin_ready(
             <= total_output
 }
 
+/// Dragon Lady keeps one additional power-plant's worth of headroom before
+/// starting a terminal superweapon. Other dynamic AI presets retain the shared
+/// engine reserve so their existing behavior is unchanged.
+fn dynamic_ai_superweapon_power_reserve(
+    preset: Option<&crate::sim::ai_doctrine::AiDoctrinePreset>,
+    current_reserve: i32,
+) -> i32 {
+    if preset.is_some_and(|p| p.id.starts_with("dragon_lady_")) {
+        current_reserve.max(200)
+    } else {
+        current_reserve
+    }
+}
+
 fn dynamic_ai_superweapon_power_ready(
     entities: &EntityStore,
     interner: &StringInterner,
@@ -1104,6 +1118,7 @@ fn dynamic_ai_superweapon_power_ready(
     let reserve = power
         .power_surplus(rules)
         .max(dynamic_power_surplus(entities, interner, rules, owner, preset));
+    let reserve = dynamic_ai_superweapon_power_reserve(preset, reserve);
     dynamic_ai_sw_power_margin_ready(
         power.total_output(),
         power.total_drain(),
