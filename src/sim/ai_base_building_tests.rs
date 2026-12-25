@@ -15,6 +15,25 @@ fn int(value: &Value) -> i64 {
 }
 
 #[test]
+fn dragon_lady_requires_one_power_plant_of_headroom_before_superweapons() {
+    let dragon = crate::sim::ai_doctrine::find_doctrine_preset("dragon_lady_allied")
+        .expect("embedded Dragon Lady preset");
+    assert_eq!(dynamic_ai_superweapon_power_reserve(Some(dragon), 25), 200);
+    assert_eq!(dynamic_ai_superweapon_power_reserve(None, 25), 25);
+
+    assert!(
+        !dynamic_ai_sw_power_margin_ready(300, 150, 200, 100, false),
+        "Dragon Lady must wait when the SW would consume the protected reserve"
+    );
+    assert!(dynamic_ai_sw_power_margin_ready(500, 150, 200, 100, false));
+    assert!(
+        !dynamic_ai_sw_power_margin_ready(500, 150, 200, 100, true),
+        "an active low-power state always blocks a new superweapon"
+    );
+}
+
+
+#[test]
 fn suggest_new_object_matches_original_raw_factory_dispatch_table() {
     let corpus: Value = serde_json::from_str(crate::test_fixture::text(
         "tools/spatial_oracle/trigger_no_factories_events.json",
