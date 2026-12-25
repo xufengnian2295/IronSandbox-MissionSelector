@@ -1416,7 +1416,12 @@ fn dragon_lady_defers_superweapon_and_builds_power_plant_when_no_power_state_exi
     sim.spawn_object("NATESTTECH", "Russians", 16, 12, 0, &rules).unwrap();
 
     let house_idx = AiDoctrineState::house_index_of(&sim.houses, su).unwrap();
-    sim.debug_tools.helper_ai_houses.push(su);
+    sim.debug_tools.enemy_reinforcement_ai_houses.push(su);
+    sim.set_cheat_flags(crate::sim::cheats::CheatFlags {
+        sw_enemy_rate: 2,
+        ..Default::default()
+    })
+    .unwrap();
     sim.debug_tools.ai_doctrine.assign_house_doctrine(
         house_idx,
         "dragon_lady_soviet",
