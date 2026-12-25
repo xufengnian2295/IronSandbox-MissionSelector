@@ -95,6 +95,7 @@ pub fn map_select_destinations(
     mapsel: &IniFile,
     side: &str,
     scenario: &str,
+    skip_map_select: bool,
 ) -> Vec<(u16, String)> {
     let stages = map_select_stages(mapsel, side);
     let Some(current) = stages.iter().find(|stage| {
@@ -102,8 +103,9 @@ pub fn map_select_destinations(
     }) else {
         return Vec::new();
     };
-    // A stage without MapVQ is treated as KeepCurrent by map_select().
-    if map_select_value(mapsel, current, "MapVQ").is_empty() {
+    // Ordinary victory keeps the current map when MapVQ is absent.
+    // SkipMapSelect still resolves its explicit NextScenario through the stage choices.
+    if !skip_map_select && map_select_value(mapsel, current, "MapVQ").is_empty() {
         return Vec::new();
     }
     (0..=255u32)
@@ -287,13 +289,19 @@ Scenario=ALL03umd.MAP
     fn map_select_destinations_returns_every_choice_in_numeric_order() {
         let mapsel = IniFile::from_str(MAPSEL);
         assert_eq!(
-            map_select_destinations(&mapsel, "GDI", "ALL02umd.MAP"),
+            map_select_destinations(&mapsel, "GDI", "ALL02umd.MAP", false),
             vec![
                 (2, "ALL03umd.MAP".to_owned()),
                 (0, "ALL01umd.MAP".to_owned()),
             ]
         );
-        assert!(map_select_destinations(&mapsel, "Nod", "ALL02umd.MAP").is_empty());
+        assert!(map_select_destinations(&mapsel, "Nod", "ALL02umd.MAP", false).is_empty());
+        let without_vq = IniFile::from_str(&MAPSEL.replace("MapVQ=GDIMAP01.VQA\\n", ""));
+        assert!(map_select_destinations(&without_vq, "GDI", "ALL01umd.MAP", false).is_empty());
+        assert_eq!(
+            map_select_destinations(&without_vq, "GDI", "ALL01umd.MAP", true),
+            vec![(1, "ALL02umd.MAP".to_owned())]
+        );
     }
 
     #[test]
