@@ -1818,3 +1818,41 @@ fn strict_queues_pre_tech_fallback_caps_early_infantry_garrison_so_higher_channe
         "strict_queues pre-tech fallback must stop at 6 live infantry instead of spamming 48 T1 fodder"
     );
 }
+
+#[test]
+fn dragon_lady_adapts_war_factory_scoring_to_enemy_heavy_armor() {
+    use crate::rules::ini_parser::IniFile;
+    use crate::rules::ruleset::RuleSet;
+
+    let rules = RuleSet::from_ini(&IniFile::from_str(
+        "[Warheads]\n0=HE\n[HE]\nVerses=100%,100%,100%,100%,100%,100%,100%,100%,100%,100%,100%\n\
+         [Projectiles]\n0=Cannon\n[Cannon]\nAG=yes\n\
+         [VehicleTypes]\n0=MTNK\n1=ARTY\n\
+         [MTNK]\nStrength=400\nCost=700\nTechLevel=3\nOwner=Americans\nPrimary=TankGun\n\
+         [ARTY]\nStrength=250\nCost=1200\nTechLevel=6\nOwner=Americans\nPrimary=SiegeGun\n\
+         [TankGun]\nDamage=60\nROF=40\nRange=5.5\nProjectile=Cannon\nWarhead=HE\n\
+         [SiegeGun]\nDamage=150\nROF=70\nRange=11\nProjectile=Cannon\nWarhead=HE\n",
+    ))
+    .unwrap();
+    let dragon = crate::sim::ai_doctrine::find_doctrine_preset("dragon_lady_allied")
+        .expect("embedded Dragon Lady preset");
+    let arty = rules.object("ARTY").expect("artillery type");
+    let tank = rules.object("MTNK").expect("tank type");
+
+    assert_eq!(
+        dragon_lady_enemy_armor_counter_bonus(dragon, 2, arty, &rules),
+        95,
+        "long-range fire support should rise in priority against a heavy-armor force"
+    );
+    assert_eq!(
+        dragon_lady_enemy_armor_counter_bonus(dragon, 2, tank, &rules),
+        0,
+        "short-range frontline armor should not receive the artillery counter bonus"
+    );
+    assert_eq!(
+        dragon_lady_enemy_armor_counter_bonus(dragon, 1, arty, &rules),
+        0,
+        "a single heavy vehicle should not trigger a strategic composition shift"
+    );
+}
+
