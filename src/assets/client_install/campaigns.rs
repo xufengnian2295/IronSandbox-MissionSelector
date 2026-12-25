@@ -69,6 +69,10 @@ pub(super) fn read(
             )?;
         }
         if selector.section("ChapterButtons").is_some() {
+            // A package may have both a CnCNet chapter selector and Reunion's
+            // per-MOD task-pack catalogs. Retain the authored client rows and
+            // append any task-pack missions that are not already present.
+            catalog.append_task_pack_catalogs()?;
             append_loose_custom_missions(root, &mut catalog.rows);
             return Ok(Some(catalog.rows));
         }
