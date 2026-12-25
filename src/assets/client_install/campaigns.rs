@@ -776,6 +776,27 @@ impl CampaignReader<'_> {
             seen_scenarios.insert(row.scenario.replace('\\', "/").to_ascii_lowercase());
         }
 
+        let mut active_mod_names = std::collections::HashSet::new();
+        if let Some(name) = self.root.file_name() {
+            active_mod_names.insert(name.to_string_lossy().to_ascii_lowercase());
+        }
+        if let Ok(mod_ini) = ClientIni::read(&self.root.join("mod.ini"))
+            && let Some(name) = mod_ini.value("Mod", "Name")
+            && !name.trim().is_empty()
+        {
+            active_mod_names.insert(name.trim().to_ascii_lowercase());
+        }
+        let identity_leaf = |value: &str| {
+            value
+                .trim()
+                .replace('\\', "/")
+                .trim_end_matches('/')
+                .rsplit('/')
+                .next()
+                .unwrap_or("")
+                .to_ascii_lowercase()
+        };
+
         for path in files {
             let size = match std::fs::metadata(&path) {
                 Ok(metadata) => metadata.len(),
@@ -797,31 +818,6 @@ impl CampaignReader<'_> {
                 continue;
             }
             let battles = ini.entries("Battles");
-            self.visited_rows = self.visited_rows.saturating_add(battles.len());
-            if self.visited_rows > MAX_BATTLE_ROWS {
-                return Err("Too many [Battles] rows across MOD task-pack catalogs".into());
-            }
-
-            let mut active_mod_names = std::collections::HashSet::new();
-            if let Some(name) = self.root.file_name() {
-                active_mod_names.insert(name.to_string_lossy().to_ascii_lowercase());
-            }
-            if let Ok(mod_ini) = ClientIni::read(&self.root.join("mod.ini"))
-                && let Some(name) = mod_ini.value("Mod", "Name")
-                && !name.trim().is_empty()
-            {
-                active_mod_names.insert(name.trim().to_ascii_lowercase());
-            }
-            let identity_leaf = |value: &str| {
-                value
-                    .trim()
-                    .replace('\\', "/")
-                    .trim_end_matches('/')
-                    .rsplit('/')
-                    .next()
-                    .unwrap_or("")
-                    .to_ascii_lowercase()
-            };
             let has_explicit_pack_identity = packs.iter().any(|(id, _)| {
                 ini.value(id, "Mod").is_some_and(|value| !value.trim().is_empty())
                     || ini.value(id, "DefaultMod").is_some_and(|value| !value.trim().is_empty())
@@ -879,6 +875,10 @@ impl CampaignReader<'_> {
             }
             if selected_pack_count == 0 {
                 continue;
+            }
+            self.visited_rows = self.visited_rows.saturating_add(battles.len());
+            if self.visited_rows > MAX_BATTLE_ROWS {
+                return Err("Too many [Battles] rows across selected MOD task-pack catalogs".into());
             }
             let fallback_chapter = packs
                 .iter()
