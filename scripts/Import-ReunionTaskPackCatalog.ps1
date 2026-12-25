@@ -70,7 +70,7 @@ if (Test-Path -LiteralPath $modIniPath -PathType Leaf) {
 $activeNames = @($activeNames | Select-Object -Unique)
 
 $targetDirectory = Join-Path $modRoot 'Maps\Cp'
-$matches = [Collections.Generic.List[string]]::new()
+$matchedCatalogs = [Collections.Generic.List[string]]::new()
 
 $files = @(Get-ChildItem -LiteralPath $sourceDirectory -File -Filter 'Battle*.ini' | Sort-Object Name)
 foreach ($file in $files) {
@@ -120,11 +120,11 @@ foreach ($file in $files) {
     # Global Reunion catalogs may contain hundreds of unrelated task packs.
     # Never copy a file unless its Mod= or Mod&AI\... identity matches this MOD.
     if ($fileHasIdentity -and $fileMatches) {
-        $matches.Add($file.FullName)
+        $matchedCatalogs.Add($file.FullName)
     }
 }
 
-if ($matches.Count -eq 0) {
+if ($matchedCatalogs.Count -eq 0) {
     throw "No Reunion Battle*.ini catalog matched this MOD. Compare its folder/mod.ini Name with the task-pack sections' Mod= and Mission= values. Nothing was copied."
 }
 
@@ -135,8 +135,8 @@ if (-not (Test-Path -LiteralPath $targetDirectory -PathType Container)) {
 }
 
 Write-Host "MOD: $modRoot"
-Write-Host "Matched task-pack catalogs: $($matches.Count)"
-foreach ($source in $matches) {
+Write-Host "Matched task-pack catalogs: $($matchedCatalogs.Count)"
+foreach ($source in $matchedCatalogs) {
     $destination = Join-Path $targetDirectory (Split-Path -Path $source -Leaf)
     if (Test-Path -LiteralPath $destination -PathType Leaf) {
         $sourceHash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
