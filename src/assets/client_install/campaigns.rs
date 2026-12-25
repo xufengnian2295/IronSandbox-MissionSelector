@@ -876,10 +876,6 @@ impl CampaignReader<'_> {
             if selected_pack_count == 0 {
                 continue;
             }
-            self.visited_rows = self.visited_rows.saturating_add(battles.len());
-            if self.visited_rows > MAX_BATTLE_ROWS {
-                return Err("Too many [Battles] rows across selected MOD task-pack catalogs".into());
-            }
             let fallback_chapter = packs
                 .iter()
                 .find(|(id, _)| selected_pack_ids.contains(&id.to_ascii_lowercase()))
@@ -906,8 +902,12 @@ impl CampaignReader<'_> {
                 {
                     continue;
                 }
-                if has_explicit_pack_identity && pack_id.is_empty() && selected_pack_count != 1 {
+                if has_explicit_pack_identity && pack_id.is_empty() && packs.len() != 1 {
                     continue;
+                }
+                self.visited_rows = self.visited_rows.saturating_add(1);
+                if self.visited_rows > MAX_BATTLE_ROWS {
+                    return Err("Too many selectable missions across MOD task-pack catalogs".into());
                 }
                 let mission_dir = pack_mission_dirs
                     .get(&pack_id.to_ascii_lowercase())
