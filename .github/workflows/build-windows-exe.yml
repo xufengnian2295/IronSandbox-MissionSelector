@@ -41,6 +41,9 @@ jobs:
       - name: Test MAPSELMD branch enumeration
         run: cargo test -p vera20k-app-frontend --lib --features "test-focus tests-app-frontend-pages" map_select_destinations_returns_every_choice_in_numeric_order
 
+      - name: Test probe campaign graph traversal
+        run: cargo test --lib --features "test-focus tests-app" campaign_catalog_walks_all_map_select_branches_and_breaks_cycles
+
       - name: Build release executable
         run: cargo build --release --no-default-features --bin IronSandbox
 
