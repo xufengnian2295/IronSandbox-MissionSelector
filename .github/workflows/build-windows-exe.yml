@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/dragon-lady-ai
+      - feature/dragon-lady-ai-v2
   workflow_dispatch:
 
 permissions:
@@ -45,6 +46,15 @@ jobs:
 
       - name: Test probe campaign graph traversal
         run: cargo test --lib --features "test-focus tests-app" campaign_catalog_walks_all_map_select_branches_and_breaks_cycles
+
+      - name: Test Dragon Lady doctrine catalog
+        run: cargo test -p vera20k-sim-runtime --lib --features "test-focus tests-sim-a-b" dragon_lady
+
+      - name: Test Dragon Lady deployment button
+        run: cargo test -p vera20k-app-leaf --lib --features "test-focus tests-app-leaf" wave2_ai_doctrine_armory2_and_enemy_mutators2_interact_and_render
+
+      - name: Verify release packaging allowlist and profiles
+        run: python -I -X utf8 packaging/build_release.py --verify-scripts-only
 
       - name: Build release executable
         run: cargo build --release --no-default-features --bin IronSandbox
