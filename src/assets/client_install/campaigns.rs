@@ -824,6 +824,7 @@ impl CampaignReader<'_> {
             };
             let has_explicit_pack_identity = packs.iter().any(|(id, _)| {
                 ini.value(id, "Mod").is_some_and(|value| !value.trim().is_empty())
+                    || ini.value(id, "DefaultMod").is_some_and(|value| !value.trim().is_empty())
                     || ini.value(id, "Mission").is_some_and(|value| {
                         let first = value.trim().replace('\\', "/");
                         first
@@ -840,6 +841,7 @@ impl CampaignReader<'_> {
                 let title = if title.trim().is_empty() { id.as_str() } else { title.trim() };
                 let mod_identity = ini
                     .value(id, "Mod")
+                    .or_else(|| ini.value(id, "DefaultMod"))
                     .filter(|value| !value.trim().is_empty())
                     .map(identity_leaf);
                 let mission_identity = ini
