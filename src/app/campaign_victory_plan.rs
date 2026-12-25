@@ -88,6 +88,43 @@ pub fn map_select_stage_of(mapsel: &IniFile, side: &str, scenario: &str) -> Opti
         .and_then(|index| u16::try_from(index).ok())
 }
 
+/// Every authored MAPSELMD destination from the stage containing `scenario`,
+/// in the numeric choice order the game reads. The returned index is the
+/// destination stage's position in the side's stage list.
+pub fn map_select_destinations(
+    mapsel: &IniFile,
+    side: &str,
+    scenario: &str,
+) -> Vec<(u16, String)> {
+    let stages = map_select_stages(mapsel, side);
+    let Some(current) = stages.iter().find(|stage| {
+        map_select_value(mapsel, stage, "Scenario").eq_ignore_ascii_case(scenario)
+    }) else {
+        return Vec::new();
+    };
+    // A stage without MapVQ is treated as KeepCurrent by map_select().
+    if map_select_value(mapsel, current, "MapVQ").is_empty() {
+        return Vec::new();
+    }
+    (0..=255u32)
+        .filter_map(|choice| {
+            let target = map_select_value(mapsel, current, &choice.to_string());
+            if target.is_empty() {
+                return None;
+            }
+            let (index, next) = stages
+                .iter()
+                .enumerate()
+                .find(|(_, stage)| stage.eq_ignore_ascii_case(&target))?;
+            let scenario = map_select_value(mapsel, next, "Scenario");
+            if scenario.is_empty() {
+                return None;
+            }
+            Some((u16::try_from(index).ok()?, scenario))
+        })
+        .collect()
+}
+
 fn map_select_value(mapsel: &IniFile, section: &str, key: &str) -> String {
     mapsel
         .section(section)
@@ -244,6 +281,19 @@ Scenario=ALL03umd.MAP
                 stage: 2
             }
         );
+    }
+
+    #[test]
+    fn map_select_destinations_returns_every_choice_in_numeric_order() {
+        let mapsel = IniFile::from_str(MAPSEL);
+        assert_eq!(
+            map_select_destinations(&mapsel, "GDI", "ALL02umd.MAP"),
+            vec![
+                (2, "ALL03umd.MAP".to_owned()),
+                (0, "ALL01umd.MAP".to_owned()),
+            ]
+        );
+        assert!(map_select_destinations(&mapsel, "Nod", "ALL02umd.MAP").is_empty());
     }
 
     #[test]
