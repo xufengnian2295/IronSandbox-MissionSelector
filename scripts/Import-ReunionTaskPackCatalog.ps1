@@ -90,17 +90,21 @@ foreach ($file in $files) {
     foreach ($packId in $packs.Keys) {
         $pack = Read-IniSection -Text $text -SectionName ([string]$packId)
         $modValue = [string]$pack['Mod']
+        $defaultModValue = [string]$pack['DefaultMod']
         $missionValue = [string]$pack['Mission']
         $missionNormalized = $missionValue.Trim().Replace('/', '\')
         $missionIsModPath = $missionNormalized -match '^(?i:Mod&AI|Mods)\\'
 
-        if (-not [string]::IsNullOrWhiteSpace($modValue) -or $missionIsModPath) {
+        if (-not [string]::IsNullOrWhiteSpace($modValue) -or -not [string]::IsNullOrWhiteSpace($defaultModValue) -or $missionIsModPath) {
             $fileHasIdentity = $true
         }
 
         $candidateNames = @()
         if (-not [string]::IsNullOrWhiteSpace($modValue)) {
             $candidateNames += (Get-IdentityLeaf -Value $modValue).ToLowerInvariant()
+        }
+        if (-not [string]::IsNullOrWhiteSpace($defaultModValue)) {
+            $candidateNames += (Get-IdentityLeaf -Value $defaultModValue).ToLowerInvariant()
         }
         if ($missionIsModPath) {
             $candidateNames += (Get-IdentityLeaf -Value $missionValue).ToLowerInvariant()
@@ -154,4 +158,8 @@ foreach ($source in $matchedCatalogs) {
     }
 }
 
-Write-Host 'Import complete. Start IronSandbox and open Campaign Missions for this MOD.'
+if ($WhatIfPreference) {
+    Write-Host 'Preview complete. Rerun without -WhatIf to import the matching catalogs.'
+} else {
+    Write-Host 'Import complete. Start IronSandbox and open Campaign Missions for this MOD.'
+}
