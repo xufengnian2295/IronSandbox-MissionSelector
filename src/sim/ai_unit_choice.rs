@@ -1692,6 +1692,39 @@ fn strict_queue_allows_pre_tech_fallback(
     resolved_any && !all_resolved_airborne
 }
 
+/// Dragon Lady's enemy-composition response: when several hostile heavy vehicles are
+/// fielded, prefer long-range fire-support vehicles that can engage armor from outside
+/// the frontline. This is deliberately Dragon-Lady-only; other dynamic AI doctrines keep
+/// their existing scoring unchanged.
+fn dragon_lady_enemy_armor_counter_bonus(
+    preset: &crate::sim::ai_doctrine::AiDoctrinePreset,
+    enemy_heavy_armor_count: usize,
+    obj: &crate::rules::object_type::ObjectType,
+    rules: &RuleSet,
+) -> u32 {
+    if !preset.id.starts_with("dragon_lady_")
+        || enemy_heavy_armor_count < 2
+        || obj.category != ObjectCategory::Vehicle
+        || obj.naval
+        || crate::sim::ai_doctrine::is_auxiliary_support_vehicle(obj, rules)
+    {
+        return 0;
+    }
+    let max_range = obj
+        .weapon_list
+        .iter()
+        .flatten()
+        .filter_map(|id| rules.weapon(id))
+        .map(|wp| wp.range_leptons)
+        .max()
+        .unwrap_or(0);
+    if max_range >= 9 * 256 || obj.spawns.is_some() {
+        95
+    } else {
+        0
+    }
+}
+
 /// Dynamic AI doctrine-driven unit chooser that combines team-needed candidates
 /// with the house's real currently-buildable roster (T1 -> T2 -> T3), applies a
 /// live-army diversity damper so AI never spams 100% of a single unit type,
@@ -1847,6 +1880,45 @@ fn dynamic_ai_doctrine_choice(
                 {
                     enemy_fields_air_or_jumpjet = true;
                     break 'air_probe;
+                }
+            }
+        }
+    }
+    // Dragon Lady also reads the hostile ground roster. Two or more genuine heavy
+    // vehicles are enough to change the next War Factory choice toward long-range support.
+    let mut enemy_heavy_armor_count = 0usize;
+    if preset.id.starts_with("dragon_lady_") {
+        for &eo in houses.order() {
+            if eo == owner
+                || crate::sim::cheats::trainer_houses_are_dynamic_allies(debug_tools, owner, eo)
+                || crate::sim::cheats::house_is_effective_passive(houses, interner, rules, eo)
+            {
+                continue;
+            }
+            if enemy_id_opt != Some(eo)
+                && !houses
+                    .get(&eo)
+                    .is_some_and(|eh| eh.side_index() >= 0 && !eh.is_defeated())
+            {
+                continue;
+            }
+            for &eid in entities.owned_ids(eo, EntityCategory::Unit) {
+                let Some(e) = entities.get(eid) else {
+                    continue;
+                };
+                if !e.lifecycle.object_alive() || e.lifecycle.in_limbo() || e.death.is_dying() {
+                    continue;
+                }
+                if let Some(eobj) = interner.object_type(e.type_ref(), rules)
+                    && !eobj.naval
+                    && !eobj.harvester
+                    && !eobj.resource_gatherer
+                    && !eobj.spawned
+                    && !eobj.insignificant
+                    && !crate::sim::ai_doctrine::is_auxiliary_support_vehicle(eobj, rules)
+                    && (eobj.cost >= 1100 || eobj.strength >= 450)
+                {
+                    enemy_heavy_armor_count = enemy_heavy_armor_count.saturating_add(1);
                 }
             }
         }
@@ -2261,6 +2333,12 @@ fn dynamic_ai_doctrine_choice(
     for (idx, obj) in buildable_indices {
         let mut score =
             crate::sim::ai_doctrine::score_unit_for_doctrine(preset, profile, obj, rules);
+        score = score.saturating_add(dragon_lady_enemy_armor_counter_bonus(
+            preset,
+            enemy_heavy_armor_count,
+            obj,
+            rules,
+        ));
 
         // Mild bonus for units requested by active forming teams (never overwhelming T2/T3).
         if let Some(&need) = team_need.get(&idx) {
