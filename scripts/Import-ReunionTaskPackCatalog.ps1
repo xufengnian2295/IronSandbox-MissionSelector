@@ -73,10 +73,23 @@ $targetDirectory = Join-Path $modRoot 'Maps\Cp'
 $matchedCatalogs = [Collections.Generic.List[string]]::new()
 
 $files = @(Get-ChildItem -LiteralPath $sourceDirectory -File -Filter 'Battle*.ini' | Sort-Object Name)
+if ($files.Count -gt 2048) {
+    throw "Too many Battle*.ini task-pack catalogs ($($files.Count)); refusing an unbounded import scan."
+}
+
+$totalBytes = [int64]0
 foreach ($file in $files) {
+    if (($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+        Write-Warning "Skipping linked catalog: $($file.Name)"
+        continue
+    }
     if ($file.Length -gt 4MB) {
         Write-Warning "Skipping oversized catalog: $($file.Name)"
         continue
+    }
+    $totalBytes += $file.Length
+    if ($totalBytes -gt 64MB) {
+        throw 'Task-pack catalogs exceed the 64 MiB aggregate scan budget; nothing was copied.'
     }
 
     $text = Get-Content -LiteralPath $file.FullName -Raw -Encoding UTF8
