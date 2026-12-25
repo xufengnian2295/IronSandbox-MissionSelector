@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/dragon-lady-ai
+      - feature/mod-taskpack-selector
   workflow_dispatch:
 
 permissions:
