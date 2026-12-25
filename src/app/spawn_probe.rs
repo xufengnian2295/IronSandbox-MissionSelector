@@ -793,64 +793,6 @@ fn campaign_catalog(
         .collect())
 }
 
-/// Victory's continuation from `first` (`take_campaign_victory`): stop after a
-/// `OneTimeOnly` or `EndOfGame` mission, else follow MapSelect's pick. The
-/// probe has no running match, so `Global0`'s `AltNextScenario` is not taken.
-fn mission_chain(
-    root: &Path,
-    assets: &AssetManager,
-    mapsel: Option<&crate::rules::ini_parser::IniFile>,
-    sides: &[String],
-    first: &str,
-) -> Vec<String> {
-    use crate::app::campaign_victory::{MapSelectPick, map_select, map_select_stage_of};
-    let side = mapsel.and_then(|mapsel| {
-        sides
-            .iter()
-            .find(|side| map_select_stage_of(mapsel, side, first).is_some())
-    });
-    let mut stage = side
-        .and_then(|side| mapsel.and_then(|mapsel| map_select_stage_of(mapsel, side, first)))
-        .unwrap_or(0);
-    let mut chain = Vec::new();
-    let mut current = first.to_ascii_uppercase();
-    // A name campaign startup refuses (`match_bootstrap::prepare_campaign_scenario`)
-    // is no mission, and is never handed to the file system here either.
-    while chain.len() < MAX_CAMPAIGN_MISSIONS
-        && !chain.contains(&current)
-        && crate::map::source::is_logical_name(&current)
-    {
-        chain.push(current.clone());
-        let Ok(map) =
-            crate::map::source::load_map_ini_by_name_or_path_with_assets(root, &current, assets)
-        else {
-            break;
-        };
-        let basic = crate::map::basic::parse_basic_section(&map.ini);
-        if basic.one_time_only.unwrap_or(false) || basic.end_of_game.unwrap_or(false) {
-            break;
-        }
-        let skip = basic.skip_map_select.unwrap_or(false);
-        let next = basic.next_scenario.unwrap_or_default();
-        match map_select(
-            mapsel,
-            side.map(String::as_str),
-            &current,
-            skip.then_some((stage, next.as_str())),
-        ) {
-            MapSelectPick::Next {
-                scenario,
-                stage: picked,
-            } if !scenario.is_empty() => {
-                stage = picked;
-                current = scenario.to_ascii_uppercase();
-            }
-            _ => break,
-        }
-    }
-    chain
-}
-
 /// Enumerate every mission reachable through the authored MAPSELMD choices.
 /// Unlike `mission_chain`, this is a launcher catalog: it includes every
 /// branch while visiting each Scenario once and bounding malformed cycles.
@@ -1321,8 +1263,8 @@ mod tests {
         let root = crate::map::source::test_support::TestDirectory::new("probe-mission-name");
         let assets = AssetManager::from_loose_root_for_test(root.path());
         for name in [r"\\host\share\A.MAP", "../A.MAP"] {
-            let chain = mission_chain(root.path(), &assets, None, &[], name);
-            assert!(chain.is_empty(), "{name}");
+            let missions = mission_catalog(root.path(), &assets, None, &[], name);
+            assert!(missions.is_empty(), "{name}");
         }
     }
 
