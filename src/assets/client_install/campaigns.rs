@@ -1026,9 +1026,8 @@ impl CampaignReader<'_> {
                 Err(_) => continue,
             };
             let group = ini
-                .value(id, "SideName")
+                .value(id, "Group")
                 .filter(|s| !s.is_empty())
-                .or_else(|| ini.value(id, "Group").filter(|s| !s.is_empty()))
                 .unwrap_or(header);
             let enabled = ini.value(id, "Enabled").is_none() || ini.enabled(id, "Enabled");
             self.rows.push(ClientCampaign {
