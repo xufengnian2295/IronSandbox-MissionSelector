@@ -4642,7 +4642,7 @@ impl Simulation {
         rules: &crate::rules::ruleset::RuleSet,
     ) -> Result<(String, String), DebugToolsError> {
         use crate::sim::ai_doctrine::{
-            AiBuildMode, AiProdSpeed, AiScriptProfile, AiSpawnAllegiance,
+            AiScriptProfile, AiSpawnAllegiance,
             default_preset_for_side_for_rules, find_doctrine_preset_for_rules,
         };
         use crate::sim::base_plan::pack_base_plan_cell;
@@ -4749,19 +4749,11 @@ impl Simulation {
             .houses
             .get(&local_owner)
             .map_or(10, |h| h.tech_level().max(10));
-        // Dragon Lady keeps a fair, repeatable baseline regardless of the player's
-        // global helper-AI cheats: normal production speed, conservative expansion,
-        // and autonomous tactical control. Other summoned AIs keep the selected settings.
-        let build_mode = if is_dragon_lady {
-            AiBuildMode::Conservative
-        } else {
-            self.debug_tools.ai_doctrine.build_mode
-        };
-        let prod_speed = if is_dragon_lady {
-            AiProdSpeed::Normal1x
-        } else {
-            self.debug_tools.ai_doctrine.prod_speed
-        };
+        // The global helper-AI speed/build mode is an explicit user setting (default:
+        // Normal1x + Conservative), so preserve it. Dragon Lady always uses the autonomous
+        // tactical script instead of inheriting another AI's selected script.
+        let build_mode = self.debug_tools.ai_doctrine.build_mode;
+        let prod_speed = self.debug_tools.ai_doctrine.prod_speed;
         let script_profile = if is_dragon_lady {
             AiScriptProfile::AutonomousTactical
         } else {
