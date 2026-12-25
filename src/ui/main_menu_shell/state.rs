@@ -23,6 +23,7 @@ pub(super) const SWITCH_EDITION: u16 = 0x7FA0;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MainMenuControlId {
     SinglePlayer0x683,
+    StandaloneMissionSelect,
     WwOnline0x684,
     Network0x578,
     MoviesAndCredits0x686,
@@ -37,6 +38,7 @@ impl MainMenuControlId {
     pub fn resource_id(self) -> u16 {
         match self {
             Self::SinglePlayer0x683 => 0x0683,
+            Self::StandaloneMissionSelect => 0x7FA1,
             Self::WwOnline0x684 => 0x0684,
             Self::Network0x578 => 0x0578,
             Self::MoviesAndCredits0x686 => 0x0686,
@@ -50,6 +52,7 @@ impl MainMenuControlId {
     pub fn from_resource_id(id: u16) -> Option<Self> {
         Some(match id {
             0x0683 => Self::SinglePlayer0x683,
+            0x7FA1 => Self::StandaloneMissionSelect,
             0x0684 => Self::WwOnline0x684,
             0x0578 => Self::Network0x578,
             0x0686 => Self::MoviesAndCredits0x686,
@@ -65,6 +68,7 @@ impl MainMenuControlId {
 pub enum MainMenuShellAction {
     None,
     SinglePlayer,
+    StandaloneMissionSelect,
     WwOnline,
     Network,
     MoviesAndCredits,
@@ -99,6 +103,7 @@ pub fn hovered_control(controller: &DialogController) -> Option<MainMenuControlI
 pub fn action_for_control(id: MainMenuControlId) -> MainMenuShellAction {
     match id {
         MainMenuControlId::SinglePlayer0x683 => MainMenuShellAction::SinglePlayer,
+        MainMenuControlId::StandaloneMissionSelect => MainMenuShellAction::StandaloneMissionSelect,
         MainMenuControlId::WwOnline0x684 => MainMenuShellAction::WwOnline,
         MainMenuControlId::Network0x578 => MainMenuShellAction::Network,
         MainMenuControlId::MoviesAndCredits0x686 => MainMenuShellAction::MoviesAndCredits,
@@ -112,6 +117,7 @@ pub fn return_code_for_action(action: MainMenuShellAction) -> Option<i32> {
     match action {
         MainMenuShellAction::None | MainMenuShellAction::SwitchEdition => None,
         MainMenuShellAction::SinglePlayer => Some(1),
+        MainMenuShellAction::StandaloneMissionSelect => Some(7),
         MainMenuShellAction::WwOnline => Some(2),
         MainMenuShellAction::Network => Some(3),
         MainMenuShellAction::MoviesAndCredits => Some(4),
@@ -158,6 +164,10 @@ mod tests {
         assert_eq!(
             return_code_for_action(action_for_control(MainMenuControlId::SinglePlayer0x683)),
             Some(1)
+        );
+        assert_eq!(
+            return_code_for_action(action_for_control(MainMenuControlId::StandaloneMissionSelect)),
+            Some(7)
         );
         assert_eq!(
             return_code_for_action(action_for_control(MainMenuControlId::WwOnline0x684)),

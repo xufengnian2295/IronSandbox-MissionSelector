@@ -156,10 +156,9 @@ pub(crate) struct ProbeCampaign {
     pub description: String,
     /// `DebugOnly=yes`: the retail campaign menu does not offer it.
     pub debug_only: bool,
-    /// The missions a won campaign passes through, as victory continues it:
-    /// `scenario`, then the choice in the MAPSELMD file the INI roots name
-    /// after each mission, until a mission is `OneTimeOnly`/`EndOfGame` or
-    /// names no next stage.
+    /// Every mission reachable from this campaign's first Scenario through
+    /// the authored MAPSELMD choices. This is a launcher catalog of possible
+    /// branches, not a prediction of the single route a player will take.
     pub missions: Vec<ProbeMission>,
 }
 
@@ -765,7 +764,7 @@ fn campaign_catalog(
                     String::from_utf16_lossy(names.name_units())
                 })
             };
-            let chain = mission_chain(
+            let chain = mission_catalog(
                 root,
                 assets,
                 mapsel.as_ref().map(|m| &m.ini),
@@ -793,62 +792,74 @@ fn campaign_catalog(
         .collect())
 }
 
-/// Victory's continuation from `first` (`take_campaign_victory`): stop after a
-/// `OneTimeOnly` or `EndOfGame` mission, else follow MapSelect's pick. The
-/// probe has no running match, so `Global0`'s `AltNextScenario` is not taken.
-fn mission_chain(
+/// Enumerate every mission reachable through the authored MAPSELMD choices.
+/// Unlike `mission_chain`, this is a launcher catalog: it includes every
+/// branch while visiting each Scenario once and bounding malformed cycles.
+fn mission_catalog(
     root: &Path,
     assets: &AssetManager,
     mapsel: Option<&crate::rules::ini_parser::IniFile>,
     sides: &[String],
     first: &str,
 ) -> Vec<String> {
-    use crate::app::campaign_victory::{MapSelectPick, map_select, map_select_stage_of};
+    use crate::app::campaign_victory::map_select_destinations;
+    use std::collections::HashSet;
+
+    if !crate::map::source::is_logical_name(first) {
+        return Vec::new();
+    }
     let side = mapsel.and_then(|mapsel| {
-        sides
-            .iter()
-            .find(|side| map_select_stage_of(mapsel, side, first).is_some())
+        sides.iter().find(|side| {
+            crate::app::campaign_victory::map_select_stage_of(mapsel, side, first).is_some()
+        })
     });
-    let mut stage = side
-        .and_then(|side| mapsel.and_then(|mapsel| map_select_stage_of(mapsel, side, first)))
-        .unwrap_or(0);
-    let mut chain = Vec::new();
-    let mut current = first.to_ascii_uppercase();
-    // A name campaign startup refuses (`match_bootstrap::prepare_campaign_scenario`)
-    // is no mission, and is never handed to the file system here either.
-    while chain.len() < MAX_CAMPAIGN_MISSIONS
-        && !chain.contains(&current)
-        && crate::map::source::is_logical_name(&current)
-    {
-        chain.push(current.clone());
+    let mut pending = vec![first.to_ascii_uppercase()];
+    let mut seen = HashSet::new();
+    let mut missions = Vec::new();
+
+    while let Some(current) = pending.pop() {
+        let key = current.to_ascii_uppercase();
+        if missions.len() >= MAX_CAMPAIGN_MISSIONS || !seen.insert(key) {
+            continue;
+        }
+        missions.push(current.clone());
         let Ok(map) =
             crate::map::source::load_map_ini_by_name_or_path_with_assets(root, &current, assets)
         else {
-            break;
+            continue;
         };
         let basic = crate::map::basic::parse_basic_section(&map.ini);
         if basic.one_time_only.unwrap_or(false) || basic.end_of_game.unwrap_or(false) {
-            break;
+            continue;
         }
-        let skip = basic.skip_map_select.unwrap_or(false);
-        let next = basic.next_scenario.unwrap_or_default();
-        match map_select(
-            mapsel,
-            side.map(String::as_str),
-            &current,
-            skip.then_some((stage, next.as_str())),
-        ) {
-            MapSelectPick::Next {
-                scenario,
-                stage: picked,
-            } if !scenario.is_empty() => {
-                stage = picked;
-                current = scenario.to_ascii_uppercase();
+        let (Some(mapsel), Some(side)) = (mapsel, side) else {
+            continue;
+        };
+        let skip_map_select = basic.skip_map_select.unwrap_or(false);
+        let mut destinations =
+            map_select_destinations(mapsel, side, &current, skip_map_select);
+        if skip_map_select {
+            let allowed = [
+                basic.next_scenario.as_deref(),
+                basic.alt_next_scenario.as_deref(),
+            ];
+            destinations.retain(|(_, scenario)| {
+                allowed
+                    .iter()
+                    .flatten()
+                    .any(|next| scenario.eq_ignore_ascii_case(next))
+            });
+        }
+        // Reverse before pushing so the first numbered MAPSELMD choice is
+        // visited first by this depth-first walk.
+        for (_, scenario) in destinations.into_iter().rev() {
+            let key = scenario.to_ascii_uppercase();
+            if crate::map::source::is_logical_name(&scenario) && !seen.contains(&key) {
+                pending.push(key);
             }
-            _ => break,
         }
     }
-    chain
+    missions
 }
 
 /// The `[Colors]` entries the colours are named from: the startup rules'
@@ -1251,9 +1262,32 @@ mod tests {
         let root = crate::map::source::test_support::TestDirectory::new("probe-mission-name");
         let assets = AssetManager::from_loose_root_for_test(root.path());
         for name in [r"\\host\share\A.MAP", "../A.MAP"] {
-            let chain = mission_chain(root.path(), &assets, None, &[], name);
-            assert!(chain.is_empty(), "{name}");
+            let missions = mission_catalog(root.path(), &assets, None, &[], name);
+            assert!(missions.is_empty(), "{name}");
         }
+    }
+
+    #[test]
+    fn campaign_catalog_walks_all_map_select_branches_and_breaks_cycles() {
+        use crate::map::source::test_support::TestDirectory;
+
+        const MAP: &[u8] = b"[Map]\nTheater=TEMPERATE\nSize=0,0,2,1\nLocalSize=0,0,2,1\n[IsoMapPack5]\n1=DwALABwBAAIA/////wAAABEAAA==\n";
+        let root = TestDirectory::new("probe-campaign-branches");
+        root.write("A.MAP", MAP);
+        root.write("B.MAP", b"[Map]\nTheater=TEMPERATE\nSize=0,0,2,1\nLocalSize=0,0,2,1\n[IsoMapPack5]\n1=DwALABwBAAIA/////wAAABEAAA==\n");
+        root.write("C.MAP", b"[Map]\nTheater=TEMPERATE\nSize=0,0,2,1\nLocalSize=0,0,2,1\n[IsoMapPack5]\n1=DwALABwBAAIA/////wAAABEAAA==\n[Basic]\nEndOfGame=yes\n");
+        let assets = AssetManager::from_loose_root_for_test(root.path());
+        let mapsel = crate::rules::ini_parser::IniFile::from_str(
+            "[Allies]\n1=A\n2=B\n3=C\n[A]\nScenario=A.MAP\nMapVQ=MAP.VQA\n0=B\n1=C\n[B]\nScenario=B.MAP\nMapVQ=MAP.VQA\n0=A\n1=C\n[C]\nScenario=C.MAP\n",
+        );
+        let missions = mission_catalog(
+            root.path(),
+            &assets,
+            Some(&mapsel),
+            &["Allies".to_owned()],
+            "A.MAP",
+        );
+        assert_eq!(missions, ["A.MAP", "B.MAP", "C.MAP"]);
     }
 
     #[test]

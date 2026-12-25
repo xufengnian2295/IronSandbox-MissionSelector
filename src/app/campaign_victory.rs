@@ -37,7 +37,8 @@ use std::collections::VecDeque;
 
 use super::{App, AppState};
 pub(crate) use crate::app::campaign_victory_plan::{
-    CampaignVictory, MapSelectPick, map_select, map_select_stage_of, win_movie,
+    CampaignVictory, MapSelectPick, map_select, map_select_destinations, map_select_stage_of,
+    win_movie,
 };
 use crate::app::campaign_victory_plan::{
     VictoryBranch, VictoryEnd, skip_map_select_destination, victory_plan,

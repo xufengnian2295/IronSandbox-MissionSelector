@@ -42,6 +42,25 @@
 
 每个原有受管文件先复制到 `VERA20k-client-backup/`，并记录原始及安装后的 SHA-256。`ddraw.dll` 若存在也备份，因为客户端切换到原生渲染配置时可能删除它。脚本拒绝重复覆盖既有备份；它不会清理游戏资源或其他程序。备份仅覆盖本工具管理的配置，不是整个客户端的备份。
 
+## 从 MOD 自动刷新战役列表
+
+本分支额外提供 `Refresh-VERA20kCampaigns.ps1`，用 IronSandbox 自己的 `--probe` 接口读取所选 MOD 的任务目录，再生成 CnCNet 的任务列表。对标准战役目录，探测器会从首关出发遍历 MAPSELMD 中所有可达的数字选项分支；`OneTimeOnly`／`EndOfGame` 会终止该路线，`SkipMapSelect` 则只保留与地图 `NextScenario`／`AltNextScenario` 相符的已登记目标。每个具体 `Scenario`（MAP 文件）登记为独立选项，循环和重复地图只保留首次出现；已由导入任务目录提供的单关条目也会原样登记，`DebugOnly=yes` 的战役不加入零售选关列表。
+
+当前适配将这些任务平铺显示在 CnCNet 战役列表中。它不会为未知任务写入 `Side` 或 `SideName`：CnCNet 的 `Side` 是任务启动时使用的游戏侧索引，`SideName` 是图标资源前缀，都不是任务分组字段。缺少可靠来源时不猜测阵营，也不伪造图标。CnCNet 的任务分组另有 `Tags`／Campaign Tag Selector 机制；本次改动尚未启用这套分组 UI。
+
+先按上面的步骤安装专用 CnCNet 客户端副本，然后运行：
+
+```powershell
+& .\Refresh-VERA20kCampaigns.ps1 `
+  -ClientDirectory 'E:\Games\VERA-CnCNet' `
+  -ModDirectory 'E:\Games\MyMod' `
+  -WhatIf
+```
+
+确认探测到的关卡数量和目标路径后，移除 `-WhatIf` 再运行。刷新前会核对安装收据中的文件哈希；如果战役目录已被手工修改，脚本会停止，不覆盖改动。刷新成功后会同步更新收据，之后仍可用原来的 Restore 操作安全还原。每次切换 MOD 后重新运行一次，重启 CnCNet 客户端即可读取新目录。
+
+这一步只负责把引擎已识别的任务呈现在 CnCNet 战役选择器中。当前不递归扫描 MOD 任意目录中的未登记 MAP，也无法从 MIX 的哈希索引反推出没有名字目录项的 MAP 文件名；客户端导入目录现有的 loose-map 补充扫描覆盖 `Missions*`／`Custom_Missions*`、`Maps`、`Campaigns` 和单人任务目录（最多向下两层），但不会无边界递归整个 MOD。能否实际启动仍取决于该 MOD 的地图资源、规则和触发器是否受 IronSandbox 支持；探测结果不等于完整兼容认证。当前适配仍是单机启动器，不会恢复 CnCNet 联机、LAN、观战或原版存档功能。
+
 ## 自定义战役
 
 战役中按 Esc 打开的游戏选项页始终显示游戏速度滑块，无需任何启动参数；原版启动参数 `-SPEEDCONTROL` 仍可传入，但不再改变任何行为。从 VERA 菜单新开的战役与原版一样以固定速度开始，客户端明确传入速度的战役按该速度开始；重新开始、失败后重试和下一关都沿用你当时的游戏速度。此功能不依赖 Ares 构建选项。

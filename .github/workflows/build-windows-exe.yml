@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feature/dragon-lady-ai
   workflow_dispatch:
 
 permissions:
@@ -32,6 +33,18 @@ jobs:
         run: |
           rustc --version
           cargo --version
+
+      - name: Test imported MOD mission discovery
+        run: cargo test -p vera20k-assets --lib --features "test-focus tests-assets" explicit_mod_loading_keeps_loose_custom_missions_selectable
+
+      - name: Test common MOD map-folder discovery
+        run: cargo test -p vera20k-assets --lib --features "test-focus tests-assets" probes_singleplayer_maps_in_common_maps_directory
+
+      - name: Test MAPSELMD branch enumeration
+        run: cargo test -p vera20k-app-frontend --lib --features "test-focus tests-app-frontend-pages" map_select_destinations_returns_every_choice_in_numeric_order
+
+      - name: Test probe campaign graph traversal
+        run: cargo test --lib --features "test-focus tests-app" campaign_catalog_walks_all_map_select_branches_and_breaks_cycles
 
       - name: Build release executable
         run: cargo build --release --no-default-features --bin IronSandbox

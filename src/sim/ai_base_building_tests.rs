@@ -4485,3 +4485,18 @@ Prerequisite=TESTYARD"#
     #[path = "../ai_base_building_wave_tests.rs"]
     mod wave_tests;
 }
+
+
+#[test]
+fn dynamic_ai_superweapon_power_margin_defers_low_power_and_respects_reserve() {
+    assert!(!dynamic_ai_sw_power_margin_ready(500, 520, 25, 0, true));
+    assert!(!dynamic_ai_sw_power_margin_ready(500, 460, 25, 20, false));
+    assert!(dynamic_ai_sw_power_margin_ready(500, 400, 25, 50, false));
+    assert!(!dynamic_ai_sw_power_margin_ready(0, 0, 25, 1, false));
+}
+
+#[test]
+fn dynamic_ai_superweapon_power_margin_rejects_insufficient_generation() {
+    assert!(!dynamic_ai_sw_power_margin_ready(300, 250, 25, 30, false));
+    assert!(dynamic_ai_sw_power_margin_ready(300, 245, 25, 30, false));
+}

@@ -729,6 +729,17 @@ pub fn mod_resources_for_media(
     let mut resources = definition.resources(base);
     resources.mod_folder = Some(dir.clone());
     if definition.declares_loading() {
+        // Explicit [Files]/[Archives]/[Extensions] settings own the resource
+        // loader, but they must not hide a selected mod's campaign selector.
+        // Read only the campaign/client metadata here: do not apply launcher
+        // DLL or archive-name overrides on top of the mod's explicit settings.
+        match ClientInstall::read_for_mod_with_resource_dlls(dir) {
+            Ok((Some(client), _)) => resources.client_install = Some(Arc::new(client)),
+            Ok((None, _)) => {}
+            Err(error) => {
+                log::warn!("Skipping the mod's campaign catalog: {error}");
+            }
+        }
         return Ok(resources);
     }
     let (client, dlls) = ClientInstall::read_for_mod_with_resource_dlls(dir)?;

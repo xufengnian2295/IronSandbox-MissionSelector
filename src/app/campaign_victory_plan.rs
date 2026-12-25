@@ -88,6 +88,45 @@ pub fn map_select_stage_of(mapsel: &IniFile, side: &str, scenario: &str) -> Opti
         .and_then(|index| u16::try_from(index).ok())
 }
 
+/// Every authored MAPSELMD destination from the stage containing `scenario`,
+/// in the numeric choice order the game reads. The returned index is the
+/// destination stage's position in the side's stage list.
+pub fn map_select_destinations(
+    mapsel: &IniFile,
+    side: &str,
+    scenario: &str,
+    skip_map_select: bool,
+) -> Vec<(u16, String)> {
+    let stages = map_select_stages(mapsel, side);
+    let Some(current) = stages.iter().find(|stage| {
+        map_select_value(mapsel, stage, "Scenario").eq_ignore_ascii_case(scenario)
+    }) else {
+        return Vec::new();
+    };
+    // Ordinary victory keeps the current map when MapVQ is absent.
+    // SkipMapSelect still resolves its explicit NextScenario through the stage choices.
+    if !skip_map_select && map_select_value(mapsel, current, "MapVQ").is_empty() {
+        return Vec::new();
+    }
+    (0..=255u32)
+        .filter_map(|choice| {
+            let target = map_select_value(mapsel, current, &choice.to_string());
+            if target.is_empty() {
+                return None;
+            }
+            let (index, next) = stages
+                .iter()
+                .enumerate()
+                .find(|(_, stage)| stage.eq_ignore_ascii_case(&target))?;
+            let scenario = map_select_value(mapsel, next, "Scenario");
+            if scenario.is_empty() {
+                return None;
+            }
+            Some((u16::try_from(index).ok()?, scenario))
+        })
+        .collect()
+}
+
 fn map_select_value(mapsel: &IniFile, section: &str, key: &str) -> String {
     mapsel
         .section(section)
@@ -243,6 +282,25 @@ Scenario=ALL03umd.MAP
                 scenario: "ALL03umd.MAP".into(),
                 stage: 2
             }
+        );
+    }
+
+    #[test]
+    fn map_select_destinations_returns_every_choice_in_numeric_order() {
+        let mapsel = IniFile::from_str(MAPSEL);
+        assert_eq!(
+            map_select_destinations(&mapsel, "GDI", "ALL02umd.MAP", false),
+            vec![
+                (2, "ALL03umd.MAP".to_owned()),
+                (0, "ALL01umd.MAP".to_owned()),
+            ]
+        );
+        assert!(map_select_destinations(&mapsel, "Nod", "ALL02umd.MAP", false).is_empty());
+        let without_vq = IniFile::from_str(&MAPSEL.replace("MapVQ=GDIMAP01.VQA\n", ""));
+        assert!(map_select_destinations(&without_vq, "GDI", "ALL01umd.MAP", false).is_empty());
+        assert_eq!(
+            map_select_destinations(&without_vq, "GDI", "ALL01umd.MAP", true),
+            vec![(1, "ALL02umd.MAP".to_owned())]
         );
     }
 
