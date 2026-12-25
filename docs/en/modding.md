@@ -702,7 +702,7 @@ without merging them by hand — either as ZIPs (`Mods/My Mod/01 Base.zip`,
   `Maps/Cp/Battle*.ini` registry in the client folder, separate from the MOD's files. Copy the
   registry entries for the selected MOD into that MOD's own `Maps/Cp/` folder with
   `scripts/Import-ReunionTaskPackCatalog.ps1`. Preview first with `-WhatIf`; the script
-  matches the task pack's `Mod=` or `Mission=Mod&AI\\...` identity against the MOD folder
+  matches the task pack's `Mod=` or `Mission=Mod&AI\...` identity against the MOD folder
   name or `mod.ini [Mod] Name`. It copies only matching Battle INIs, never changes the Reunion
   source, and refuses to overwrite a different file already in the destination. The MOD's MAP
   files and archives must already be present in its selected folder. After importing, restart
