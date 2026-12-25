@@ -449,12 +449,12 @@ mod loose_custom_mission_tests {
         std::fs::create_dir_all(&maps).unwrap();
         std::fs::write(
             maps.join("branch01.map"),
-            "[IsoMapPack5]\\n1=AAAA\\n[Map]\\nSize=0,0,50,50\\n[Basic]\\nName=Branch One\\nPlayer=Americans\\n",
+            "[IsoMapPack5]\n1=AAAA\n[Map]\nSize=0,0,50,50\n[Basic]\nName=Branch One\nPlayer=Americans\n",
         )
         .unwrap();
         std::fs::write(
             maps.join("skirmish.map"),
-            "[Map]\\nSize=0,0,50,50\\n[Basic]\\nName=Skirmish\\nPlayer=Americans\\nMultiplayerOnly=yes\\n",
+            "[Map]\nSize=0,0,50,50\n[Basic]\nName=Skirmish\nPlayer=Americans\nMultiplayerOnly=yes\n",
         )
         .unwrap();
         let mut rows = Vec::new();
