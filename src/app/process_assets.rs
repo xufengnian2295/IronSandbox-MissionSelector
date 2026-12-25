@@ -317,6 +317,14 @@ impl ProcessAssets {
         self.resources.client_install.as_ref()?.campaigns.as_deref()
     }
 
+    /// Root directory used to resolve loose missions from the selected MOD.
+    pub fn client_campaign_root(&self) -> Option<&std::path::Path> {
+        self.resources
+            .client_install
+            .as_ref()
+            .and_then(crate::assets::client_install::ClientInstall::campaign_root)
+    }
+
     pub fn uses_client_catalog(&self) -> bool {
         self.resources
             .client_install
