@@ -457,6 +457,67 @@ SideName=Allied
     }
 
     #[test]
+    fn task_pack_registry_filters_entries_to_the_selected_mod() {
+        let base = std::env::temp_dir().join(format!(
+            "vera20k_taskpack_selected_mod_{}",
+            std::process::id()
+        ));
+        let dir = base.join("SelectedMod");
+        let _ = std::fs::remove_dir_all(&base);
+        let cp = dir.join("Maps").join("Cp");
+        std::fs::create_dir_all(&cp).unwrap();
+        std::fs::write(dir.join("mod.ini"), "[Mod]\nName=Selected Mod\n").unwrap();
+        std::fs::write(
+            dir.join("SELECTED.MAP"),
+            "[Map]\n[Basic]\nPlayer=Americans\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("OTHER.MAP"),
+            "[Map]\n[Basic]\nPlayer=Americans\n",
+        )
+        .unwrap();
+        std::fs::write(
+            cp.join("BattleCollection.ini"),
+            r#"[MissionPack]
+Selected=Selected Campaign
+Other=Other Campaign
+
+[Selected]
+Mission=Mod&AI\Selected Mod
+Mod=Selected Mod
+
+[Other]
+Mission=Mod&AI\Other Mod
+Mod=Other Mod
+
+[Battles]
+1=SEL01
+2=OTH01
+
+[SEL01]
+Scenario=SELECTED.MAP
+Description=Selected Mission
+MissionPack=Selected
+
+[OTH01]
+Scenario=OTHER.MAP
+Description=Other Mission
+MissionPack=Other
+"#,
+        )
+        .unwrap();
+
+        let rows = read(&dir, &ClientIni::default(), None, true)
+            .unwrap()
+            .unwrap();
+        let _ = std::fs::remove_dir_all(&base);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id, "SEL01");
+        assert_eq!(rows[0].chapter, "Selected Campaign");
+    }
+
+    #[test]
     fn task_pack_mission_directory_resolves_nested_loose_maps() {
         let dir = std::env::temp_dir().join(format!(
             "vera20k_taskpack_mission_dir_{}",
