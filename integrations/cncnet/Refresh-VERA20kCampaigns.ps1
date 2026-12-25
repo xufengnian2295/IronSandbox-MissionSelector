@@ -64,33 +64,61 @@ finally {
     if (Test-Path -LiteralPath $stderrPath) { Remove-Item -LiteralPath $stderrPath -Force }
 }
 
-$missions = @($probe.campaigns)
-if ($missions.Count -eq 0) {
-    throw 'The selected mod exposes no playable campaign missions to IronSandbox. The existing catalog was left unchanged.'
+# A top-level campaign is not necessarily one selectable mission. Its
+# missions array is the ordered MAPSELMD continuation. Imported client
+# campaign rows are already one mission each. Flatten both into one selector
+# row per concrete Scenario, preserving probe order.
+$missionRows = [Collections.Generic.List[object]]::new()
+$seenScenarios = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+foreach ($campaign in @($probe.campaigns)) {
+    if ($campaign.debug_only -eq $true) { continue }
+    $chain = @($campaign.missions)
+    if ($chain.Count -eq 0 -and -not [string]::IsNullOrWhiteSpace([string]$campaign.scenario)) {
+        $chain = @([pscustomobject]@{
+            scenario = [string]$campaign.scenario
+            name = [string]$campaign.name
+            briefing = ''
+        })
+    }
+    foreach ($mission in $chain) {
+        $scenario = ([string]$mission.scenario).Replace("`r", '').Replace("`n", '').Trim()
+        if ([string]::IsNullOrWhiteSpace($scenario)) {
+            throw "Campaign '$($campaign.id)' contains a mission with no scenario. The existing catalog was left unchanged."
+        }
+        if (-not $seenScenarios.Add($scenario)) { continue }
+        $name = ([string]$mission.name).Replace("`r", ' ').Replace("`n", ' ').Trim()
+        if ([string]::IsNullOrWhiteSpace($name)) {
+            $name = ([string]$campaign.name).Replace("`r", ' ').Replace("`n", ' ').Trim()
+        }
+        if ([string]::IsNullOrWhiteSpace($name)) { $name = $scenario }
+        $missionRows.Add([pscustomobject]@{
+            Scenario = $scenario
+            Name = $name
+            CampaignId = [string]$campaign.id
+        })
+    }
+}
+if ($missionRows.Count -eq 0) {
+    throw 'The selected mod exposes no playable mission MAP files to IronSandbox. The existing catalog was left unchanged.'
 }
 
 $lines = [Collections.Generic.List[string]]::new()
 $lines.Add('; Generated from IronSandbox --probe. Do not edit by hand; rerun Refresh-VERA20kCampaigns.ps1.')
 $lines.Add('[Battles]')
-for ($i = 0; $i -lt $missions.Count; $i++) {
+for ($i = 0; $i -lt $missionRows.Count; $i++) {
     $lines.Add("$i=VERA_MISSION_$('{0:D3}' -f $i)")
 }
-for ($i = 0; $i -lt $missions.Count; $i++) {
-    $mission = $missions[$i]
-    $scenario = ([string]$mission.scenario).Replace("`r", '').Replace("`n", '').Trim()
-    $name = ([string]$mission.name).Replace("`r", ' ').Replace("`n", ' ').Trim()
-    if ([string]::IsNullOrWhiteSpace($scenario)) {
-        throw "Mission row $i has no scenario. The existing catalog was left unchanged."
-    }
-    if ([string]::IsNullOrWhiteSpace($name)) { $name = $scenario }
+for ($i = 0; $i -lt $missionRows.Count; $i++) {
+    $mission = $missionRows[$i]
     $lines.Add('')
     $lines.Add("[VERA_MISSION_$('{0:D3}' -f $i)]")
-    $lines.Add("Scenario=$scenario")
-    $lines.Add("Description=$name")
-    # Side is CnCNet selector metadata only for this adapter; IronSandbox
-    # resolves the selected mission by Scenario, not by Side/CampaignID.
+    $lines.Add("Scenario=$($mission.Scenario)")
+    $lines.Add("Description=$($mission.Name)")
+    # This adapter exposes all discovered MAPs in one neutral selector group.
+    # Side=0 is the CnCNet group's index, not an assertion that every mission
+    # belongs to the Allied campaign.
     $lines.Add('Side=0')
-    $lines.Add('SideName=Allied')
+    $lines.Add('SideName=Missions')
     $lines.Add('RequiredAddon=true')
 }
 $contents = [string]::Join("`r`n", $lines) + "`r`n"
@@ -103,9 +131,9 @@ finally {
 }
 
 Write-Host "Selected mod: $mod"
-Write-Host "Missions discovered: $($missions.Count)"
+Write-Host "MAP missions discovered: $($missionRows.Count)"
 Write-Host "Target: $catalogPath"
-if (-not $PSCmdlet.ShouldProcess($catalogPath, "Replace the managed catalog with $($missions.Count) discovered missions")) {
+if (-not $PSCmdlet.ShouldProcess($catalogPath, "Replace the managed catalog with $($missionRows.Count) discovered MAP missions")) {
     return
 }
 
@@ -117,4 +145,4 @@ $entry.InstalledSha256 = $newHash
 [IO.File]::WriteAllText($tempManifest, ($manifest | ConvertTo-Json -Depth 8), $utf8)
 Move-Item -LiteralPath $tempManifest -Destination $manifestPath -Force
 
-Write-Host "Updated campaign selector with $($missions.Count) missions. Restart the CnCNet client to load the new list."
+Write-Host "Updated campaign selector with $($missionRows.Count) individual MAP missions. Restart the CnCNet client to load the new list."
