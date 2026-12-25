@@ -453,6 +453,51 @@ SideName=Allied
     }
 
     #[test]
+    fn task_pack_mission_directory_resolves_nested_loose_maps() {
+        let dir = std::env::temp_dir().join(format!(
+            "vera20k_taskpack_mission_dir_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let cp = dir.join("Maps").join("Cp");
+        let mission_dir = dir.join("Maps").join("PackOne");
+        std::fs::create_dir_all(&cp).unwrap();
+        std::fs::create_dir_all(&mission_dir).unwrap();
+        std::fs::write(
+            mission_dir.join("OPENING.MAP"),
+            "[Map]\n[Basic]\nPlayer=Americans\n",
+        )
+        .unwrap();
+        std::fs::write(
+            cp.join("BattlePack.ini"),
+            r#"[MissionPack]
+Pack=Pack One
+
+[Pack]
+Mission=Maps/PackOne
+
+[Battles]
+1=PACK01
+
+[PACK01]
+Scenario=OPENING.MAP
+Description=Opening
+MissionPack=Pack
+SideName=Allied
+"#,
+        )
+        .unwrap();
+
+        let rows = read(&dir, &ClientIni::default(), None, true)
+            .unwrap()
+            .unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].scenario, "Maps/PackOne/OPENING.MAP");
+        assert!(rows[0].loose_scenario && rows[0].enabled);
+    }
+
+    #[test]
     fn task_pack_catalogs_precede_native_battlemd_and_ignore_debug_entries() {
         let dir = std::env::temp_dir().join(format!(
             "vera20k_reunion_taskpacks_priority_{}",
