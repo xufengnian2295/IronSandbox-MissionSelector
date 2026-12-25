@@ -851,6 +851,11 @@ const EMBEDDED_YR_EXAMPLE_TOML: (&str, &str) = (
     include_str!("../../packaging/profiles/yr_example.toml"),
 );
 
+const EMBEDDED_DRAGON_LADY_TOML: (&str, &str) = (
+    "dragon_lady.toml",
+    include_str!("../../packaging/profiles/dragon_lady.toml"),
+);
+
 fn parse_tactical_style_str(raw: &str) -> Result<AiTacticalStyle, String> {
     match raw.trim() {
         "ArmorPlusFlyingInfantry" | "armor_flyinf" | "armor_fly" => {
@@ -2191,12 +2196,19 @@ fn embedded_ai_catalog() -> &'static LoadedAiCatalog {
     use std::sync::OnceLock;
     static EMBEDDED: OnceLock<LoadedAiCatalog> = OnceLock::new();
     EMBEDDED.get_or_init(|| {
-        let mut yr_owned = Vec::with_capacity(40);
+        let mut yr_owned = Vec::with_capacity(44);
         match parse_ai_profile_toml_pack(EMBEDDED_YR_EXAMPLE_TOML.1) {
             Ok(pack) => merge_owned_presets(&mut yr_owned, pack.presets),
             Err(err) => log::error!(
                 "embedded AI profile {} failed to parse: {err}",
                 EMBEDDED_YR_EXAMPLE_TOML.0
+            ),
+        }
+        match parse_ai_profile_toml_pack(EMBEDDED_DRAGON_LADY_TOML.1) {
+            Ok(pack) => merge_owned_presets(&mut yr_owned, pack.presets),
+            Err(err) => log::error!(
+                "embedded AI profile {} failed to parse: {err}",
+                EMBEDDED_DRAGON_LADY_TOML.0
             ),
         }
         let yr_vec: Vec<AiDoctrinePreset> =
@@ -2212,12 +2224,19 @@ fn loaded_ai_catalog() -> &'static LoadedAiCatalog {
     use std::sync::OnceLock;
     static CATALOG: OnceLock<LoadedAiCatalog> = OnceLock::new();
     CATALOG.get_or_init(|| {
-        let mut yr_owned = Vec::with_capacity(40);
+        let mut yr_owned = Vec::with_capacity(44);
         match parse_ai_profile_toml_pack(EMBEDDED_YR_EXAMPLE_TOML.1) {
             Ok(pack) => merge_owned_presets(&mut yr_owned, pack.presets),
             Err(err) => log::error!(
                 "embedded AI profile {} failed to parse: {err}",
                 EMBEDDED_YR_EXAMPLE_TOML.0
+            ),
+        }
+        match parse_ai_profile_toml_pack(EMBEDDED_DRAGON_LADY_TOML.1) {
+            Ok(pack) => merge_owned_presets(&mut yr_owned, pack.presets),
+            Err(err) => log::error!(
+                "embedded AI profile {} failed to parse: {err}",
+                EMBEDDED_DRAGON_LADY_TOML.0
             ),
         }
         let mut custom_packs_owned: Vec<ParsedAiProfilePack> = Vec::new();
