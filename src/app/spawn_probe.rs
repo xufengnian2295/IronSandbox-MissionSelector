@@ -1330,14 +1330,14 @@ mod tests {
     fn campaign_catalog_walks_all_map_select_branches_and_breaks_cycles() {
         use crate::map::source::test_support::TestDirectory;
 
-        const MAP: &[u8] = b"[Map]\\nTheater=TEMPERATE\\nSize=0,0,2,1\\nLocalSize=0,0,2,1\\n[IsoMapPack5]\\n1=DwALABwBAAIA/////wAAABEAAA==\\n";
+        const MAP: &[u8] = b"[Map]\nTheater=TEMPERATE\nSize=0,0,2,1\nLocalSize=0,0,2,1\n[IsoMapPack5]\n1=DwALABwBAAIA/////wAAABEAAA==\n";
         let root = TestDirectory::new("probe-campaign-branches");
         root.write("A.MAP", MAP);
-        root.write("B.MAP", b"[Map]\\nTheater=TEMPERATE\\nSize=0,0,2,1\\nLocalSize=0,0,2,1\\n[IsoMapPack5]\\n1=DwALABwBAAIA/////wAAABEAAA==\\n");
-        root.write("C.MAP", b"[Map]\\nTheater=TEMPERATE\\nSize=0,0,2,1\\nLocalSize=0,0,2,1\\n[IsoMapPack5]\\n1=DwALABwBAAIA/////wAAABEAAA==\\n[Basic]\\nEndOfGame=yes\\n");
+        root.write("B.MAP", b"[Map]\nTheater=TEMPERATE\nSize=0,0,2,1\nLocalSize=0,0,2,1\n[IsoMapPack5]\n1=DwALABwBAAIA/////wAAABEAAA==\n");
+        root.write("C.MAP", b"[Map]\nTheater=TEMPERATE\nSize=0,0,2,1\nLocalSize=0,0,2,1\n[IsoMapPack5]\n1=DwALABwBAAIA/////wAAABEAAA==\n[Basic]\nEndOfGame=yes\n");
         let assets = AssetManager::from_loose_root_for_test(root.path());
         let mapsel = crate::rules::ini_parser::IniFile::from_str(
-            "[Allies]\\n1=A\\n2=B\\n3=C\\n[A]\\nScenario=A.MAP\\nMapVQ=MAP.VQA\\n0=B\\n1=C\\n[B]\\nScenario=B.MAP\\nMapVQ=MAP.VQA\\n0=A\\n1=C\\n[C]\\nScenario=C.MAP\\n",
+            "[Allies]\n1=A\n2=B\n3=C\n[A]\nScenario=A.MAP\nMapVQ=MAP.VQA\n0=B\n1=C\n[B]\nScenario=B.MAP\nMapVQ=MAP.VQA\n0=A\n1=C\n[C]\nScenario=C.MAP\n",
         );
         let missions = mission_catalog(
             root.path(),
