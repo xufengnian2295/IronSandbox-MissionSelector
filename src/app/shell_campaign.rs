@@ -518,7 +518,7 @@ pub fn prepare_campaign_startup(
             CampaignSelection::Listed(index) => {
                 let row = process_assets.client_campaigns()?.get(index)?;
                 let scenario_directory = if row.loose_scenario {
-                    Some(process_assets.client_install()?.root.clone())
+                    Some(process_assets.client_campaign_root()?.to_path_buf())
                 } else {
                     None
                 };
