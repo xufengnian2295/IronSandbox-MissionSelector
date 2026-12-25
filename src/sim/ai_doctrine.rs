@@ -1,5 +1,5 @@
 // Modified for IronSandbox (2026-12-17) — GPLv3-only
-//! Single-player AI System Overhaul: 40 Faction AI Doctrine Presets, decoupled
+//! Single-player AI System Overhaul: 40 faction presets + 4 Dragon Lady presets, decoupled
 //! Build Mode / Production Speed / Script Profile controls, per-house doctrine
 //! assignments, and multi-target Tactical Beacons (up to 8).
 //!
@@ -2363,7 +2363,7 @@ pub fn all_custom_four_side_presets() -> &'static [AiDoctrinePreset] {
         .map_or_else(all_yr_vanilla_presets, |p| p.presets)
 }
 
-/// All 40 loaded Vanilla Yuri's Revenge + universal 4th-side tactical doctrine presets (10 per side).
+/// Loaded Vanilla YR, universal 4th-side, and Dragon Lady tactical doctrine presets.
 pub fn all_yr_vanilla_presets() -> &'static [AiDoctrinePreset] {
     loaded_ai_catalog().yr_vanilla
 }
