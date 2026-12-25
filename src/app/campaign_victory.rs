@@ -97,11 +97,21 @@ impl App {
                 let skip = match_state.map_meta.basic().skip_map_select.unwrap_or(false);
                 let next =
                     skip_map_select_destination(match_state.map_meta.basic(), &sim.global_variables());
+                // A launcher can enter any authored mission directly. In
+                // that case the session's retained MAPSELMD stage still starts
+                // at zero, so derive the current stage from the selected map
+                // before applying SkipMapSelect's NextScenario transition.
+                let current_stage = mapsel
+                    .as_ref()
+                    .and_then(|selected| {
+                        side.and_then(|side| map_select_stage_of(&selected.ini, side, current))
+                    })
+                    .unwrap_or_else(|| sim.session().campaign_map_stage());
                 let pick = map_select(
                     mapsel.as_ref().map(|selected| &selected.ini),
                     side,
                     current,
-                    skip.then_some((sim.session().campaign_map_stage(), next)),
+                    skip.then_some((current_stage, next)),
                 );
                 let init_failed = matches!(
                     pick,
