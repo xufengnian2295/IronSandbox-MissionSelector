@@ -389,10 +389,12 @@ const ADAPTIVE_COMMANDER: u32 = 0xA4AA_8C96;
 // writer stored no tail, so a converted save starts with an empty queue and
 // the planner refills it on the next tick.
 const AI_BUILDING_QUEUE: u32 = 0x9B31_5227;
+// The stock and test writers both serialize this current layout; the
+// snapshot-layout binary reports 0xCB9510ED for each build.
+const CURRENT_WRITER_LAYOUT: u32 = 0xCB95_10ED;
 // Multi-silo superweapon charge banking (`stored_charges`) and trainer permanent
 // grants (`trainer_grant_mask`) joined `SuperWeaponInstance`; every earlier
 // writer stored neither, so both default to 0.
-const SUPERWEAPON_STORED_CHARGES: u32 = 0xF471_19D8;
 const AI_BUILDING_QUEUE_FIELDS: (&str, &[&str]) = (
     "HouseAiProduction",
     &["queued_buildings", "queued_buildings_len"],
@@ -512,7 +514,7 @@ pub fn supports(header: &GameSnapshotHeader) -> bool {
         && previous_layout(header.layout).is_some()
         && header.compatibility().matches_build()
         && SNAPSHOT_ENVELOPE_VERSION == MIGRATION_ENVELOPE_VERSION
-        && snapshot_layout() == SUPERWEAPON_STORED_CHARGES
+        && snapshot_layout() == CURRENT_WRITER_LAYOUT
 }
 
 pub(crate) fn previous_layout(source: u32) -> Option<save_codec::PreviousLayout> {
@@ -2935,7 +2937,7 @@ pub fn migrate(bytes: &mut Vec<u8>) -> Result<(), MigrationError> {
     crate::sim::game_entity::clear_legacy_slave_manager_decode();
     let target = snapshot_layout();
     if SNAPSHOT_ENVELOPE_VERSION != MIGRATION_ENVELOPE_VERSION
-        || target != SUPERWEAPON_STORED_CHARGES
+        || target != CURRENT_WRITER_LAYOUT
     {
         return Err(MigrationError::UnsupportedTarget(target));
     }
@@ -3085,7 +3087,7 @@ pub fn migrate_named(mut bytes: Vec<u8>, description: &str) -> Result<Vec<u8>, M
         let preamble = GameSnapshot::read_preamble(&bytes)?;
         GameSnapshot::validate_version(preamble.envelope_version)?;
         if SNAPSHOT_ENVELOPE_VERSION != MIGRATION_ENVELOPE_VERSION
-            || snapshot_layout() != SUPERWEAPON_STORED_CHARGES
+            || snapshot_layout() != CURRENT_WRITER_LAYOUT
         {
             return Err(MigrationError::UnsupportedTarget(snapshot_layout()));
         }
@@ -3190,7 +3192,7 @@ mod tests {
 
     #[test]
     fn the_current_writer_layout_is_the_audited_migration_target() {
-        assert_eq!(snapshot_layout(), SUPERWEAPON_STORED_CHARGES);
+        assert_eq!(snapshot_layout(), CURRENT_WRITER_LAYOUT);
     }
 
     #[test]
@@ -3276,7 +3278,7 @@ mod tests {
             migrate(&mut current).unwrap();
             assert_eq!(
                 GameSnapshot::read_preamble(&current).unwrap().layout,
-                SUPERWEAPON_STORED_CHARGES
+                CURRENT_WRITER_LAYOUT
             );
             let _: GameSnapshot = save_codec::deserialize(&current).unwrap();
             GameSnapshot::load_with_resources(&current).unwrap();
@@ -4637,7 +4639,7 @@ mod tests {
             let mut updated = original.to_vec();
             migrate(&mut updated).unwrap();
             let migrated = GameSnapshot::read_preamble(&updated).unwrap();
-            assert_eq!(migrated.layout, SUPERWEAPON_STORED_CHARGES);
+            assert_eq!(migrated.layout, CURRENT_WRITER_LAYOUT);
             GameSnapshot::load_with_resources(&updated).unwrap();
         });
     }
@@ -4729,7 +4731,7 @@ mod tests {
         let error = migrate(&mut bytes).unwrap_err();
         assert_eq!(bytes, original);
         if SNAPSHOT_ENVELOPE_VERSION != MIGRATION_ENVELOPE_VERSION
-            || snapshot_layout() != SUPERWEAPON_STORED_CHARGES
+            || snapshot_layout() != CURRENT_WRITER_LAYOUT
         {
             assert!(matches!(error, MigrationError::UnsupportedTarget(_)));
             return;
