@@ -3559,14 +3559,14 @@ mod tests {
 
     #[test]
     fn toml_parser_reads_and_bounds_power_reserve() {
-        let sample = "\
-            [[presets]]\
-            id = \"dragon_lady_test\"\
-            name_zh = \"龙娘测试\"\
-            side_index = 0\
-            [presets.ext]\
-            power_reserve = 300\
-            ";
+        let sample = r#"
+[[presets]]
+id = "dragon_lady_test"
+name_zh = "龙娘测试"
+side_index = 0
+[presets.ext]
+power_reserve = 300
+"#;
         let pack = parse_ai_profile_toml_pack(sample).expect("valid Dragon Lady power reserve");
         assert_eq!(pack.presets.len(), 1);
         assert_eq!(pack.presets[0].ext.power_reserve, 300);
