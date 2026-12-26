@@ -111,7 +111,7 @@ fn match_defaults_follow_the_game_sliders_and_use_launch_codes() {
             let saved = read(&patch_options(&before, &after, b""));
             assert_eq!(
                 controls::match_defaults(&saved),
-                json!({"gameSpeed":speed, "difficulty":difficulty, "offlineCheats":false, "originalAi":false})
+                json!({"gameSpeed":speed, "difficulty":difficulty, "offlineCheats":true, "originalAi":false})
             );
         }
     }

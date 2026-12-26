@@ -66,6 +66,12 @@ fn setup_synthetic_sw_house(
         .unwrap();
     sim.spawn_object("SYN_TECH", house_name, 26, 10, 0, rules)
         .unwrap();
+    // This fixture owns one 200-output plant and no drain buildings. Reflect
+    // the assessed output so SW planning tests exercise the powered path.
+    sim.power_states
+        .get_mut(&owner)
+        .unwrap()
+        .set_total_output_for_test(200);
     (sim, owner)
 }
 
