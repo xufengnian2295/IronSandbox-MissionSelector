@@ -3558,6 +3558,27 @@ mod tests {
     }
 
     #[test]
+    fn toml_parser_reads_and_bounds_power_reserve() {
+        let sample = "\
+            [[presets]]\
+            id = \"dragon_lady_test\"\
+            name_zh = \"龙娘测试\"\
+            side_index = 0\
+            [presets.ext]\
+            power_reserve = 300\
+            ";
+        let pack = parse_ai_profile_toml_pack(sample).expect("valid Dragon Lady power reserve");
+        assert_eq!(pack.presets.len(), 1);
+        assert_eq!(pack.presets[0].ext.power_reserve, 300);
+
+        let out_of_range = sample.replace("power_reserve = 300", "power_reserve = 10001");
+        assert!(
+            parse_ai_profile_toml_pack(&out_of_range).is_err(),
+            "power reserve above 10000 must be rejected"
+        );
+    }
+
+    #[test]
     fn toml_parser_accepts_bom_require_all_types_tuning_and_rejects_malformed_input() {
         let sample = "\u{feff}# UTF-8 BOM + comment\n\
             profile_set = \"four_side\"\n\
