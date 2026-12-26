@@ -4482,7 +4482,7 @@ Prerequisite=TESTYARD"#
         ]);
     }
 
-    #[path = "../ai_base_building_wave_tests.rs"]
+    #[path = "ai_base_building_wave_tests.rs"]
     mod wave_tests;
 }
 
