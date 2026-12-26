@@ -1089,6 +1089,39 @@ fn dynamic_ai_sw_power_margin_ready(
             <= total_output
 }
 
+/// Do not start a power-consuming dynamic-AI building unless the completed
+/// building can coexist with the configured safety reserve. The power-plant
+/// splice is attempted first; this is the final guard when no usable plant can
+/// be spliced (or the current power state is already in blackout).
+fn dynamic_ai_building_power_ready(
+    entities: &EntityStore,
+    interner: &StringInterner,
+    rules: &RuleSet,
+    power_states: &PowerStates,
+    owner: InternedId,
+    preset: Option<&crate::sim::ai_doctrine::AiDoctrinePreset>,
+    ty: &ObjectType,
+) -> bool {
+    let Some(power) = power_states.get(&owner) else {
+        return false;
+    };
+    let reserve = power
+        .power_surplus(rules)
+        .max(dynamic_power_surplus(entities, interner, rules, owner, preset));
+    let drain = crate::sim::power_system::scale_building_drain_for_preset_ext(
+        ty.power_drain(),
+        ty,
+        power.offline_preset_ext(),
+    );
+    dynamic_ai_sw_power_margin_ready(
+        power.total_output(),
+        power.total_drain(),
+        reserve,
+        drain,
+        power.is_low_power(),
+    )
+}
+
 fn dynamic_ai_superweapon_power_ready(
     entities: &EntityStore,
     interner: &StringInterner,
@@ -2074,6 +2107,26 @@ pub(crate) fn choose_building(
             node = plan_node(&*houses, owner, index);
             splice_pass = 1;
             continue;
+        }
+        if is_dynamic_ai
+            && ty.power_drain() > 0
+            && !dynamic_ai_building_power_ready(
+                &substrate.entities,
+                interner,
+                rules,
+                power_states,
+                owner,
+                dyn_preset,
+                ty,
+            )
+        {
+            // Never enter a long blackout merely because no replacement plant
+            // was currently spliceable. Keep the expensive building planned,
+            // but let power infrastructure or other zero-drain work proceed.
+            if let Some(house) = houses.get_mut(&owner) {
+                house.base_plan_mut().move_to_end(index);
+            }
+            return;
         }
         break (ty, is_periodic_sw_anchor);
     };
