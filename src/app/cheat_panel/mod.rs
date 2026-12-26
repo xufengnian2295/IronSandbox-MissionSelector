@@ -833,6 +833,7 @@ pub enum PanelButton {
     HelperDismissAll,
     ClearTrees,
     DragonLadyDeploy,
+    DoubaoDeploy,
     HelperAllySwToggle,
     AiSetAllegiance(AiSpawnAllegiance),
     AiSelectSide(i32),
@@ -1101,6 +1102,7 @@ pub enum CheatPanelAction {
     ToggleMassBattleFastRender,
     ClearTrees,
     DeployDragonLadyAtBase,
+    DeployDoubaoAtBase,
     Action(TrainerAction),
     AddCredits(i32),
     SetCredits(i32),
@@ -1358,6 +1360,7 @@ pub struct PanelLayout {
     pub helper_dismiss_btn: PanelRect,
     pub helper_tree_clear_btn: PanelRect,
     pub helper_dragon_lady_btn: PanelRect,
+    pub helper_doubao_btn: PanelRect,
     pub ai_matrix_group: PanelRect,
     pub ai_matrix_header: PanelRect,
     pub ai_build_mode_label: PanelRect,
@@ -3160,7 +3163,7 @@ impl CheatPanelData {
             PanelRect::new(g_inner_x, ai_deploy_group.y + 5.0 * s, g_inner_w, 16.0 * s);
         let dep_y = ai_deploy_group.y + 25.0 * s;
         let dep_h = 28.0 * s;
-        let deploy_w = (g_inner_w - 5.0 * small_gap) / 6.0;
+        let deploy_w = (g_inner_w - 6.0 * small_gap) / 7.0;
         let helper_deploy_map_btn = PanelRect::new(g_inner_x, dep_y, deploy_w, dep_h);
         let helper_deploy_base_btn = PanelRect::new(
             helper_deploy_map_btn.right() + small_gap, dep_y, deploy_w, dep_h,
@@ -3176,6 +3179,9 @@ impl CheatPanelData {
         );
         let helper_tree_clear_btn = PanelRect::new(
             helper_dismiss_btn.right() + small_gap, dep_y, deploy_w, dep_h,
+        );
+        let helper_doubao_btn = PanelRect::new(
+            helper_tree_clear_btn.right() + small_gap, dep_y, deploy_w, dep_h,
         );
         let helper_dragon_lady_btn = ai_doctrine_btns[9];
 
@@ -3764,6 +3770,7 @@ impl CheatPanelData {
             helper_absorb_btn,
             helper_dismiss_btn,
             helper_tree_clear_btn,
+            helper_doubao_btn,
             helper_dragon_lady_btn,
             ai_matrix_group,
             ai_matrix_header,
@@ -4269,6 +4276,7 @@ impl CheatPanelData {
                     (layout.helper_absorb_btn, PanelButton::HelperAbsorbAll),
                     (layout.helper_dismiss_btn, PanelButton::HelperDismissAll),
                     (layout.helper_tree_clear_btn, PanelButton::ClearTrees),
+                    (layout.helper_doubao_btn, PanelButton::DoubaoDeploy),
                     (layout.helper_dragon_lady_btn, PanelButton::DragonLadyDeploy),
                     (layout.helper_ally_sw_btn, PanelButton::HelperAllySwToggle),
                     (layout.ai_fighter_aa_btn, PanelButton::AiToggleFighterAa),
@@ -5091,6 +5099,7 @@ impl CheatPanelData {
                 PanelButton::HelperDismissAll => Some(CheatPanelAction::DismissAllDynamicAis),
                 PanelButton::ClearTrees => Some(CheatPanelAction::ClearTrees),
                 PanelButton::DragonLadyDeploy => Some(CheatPanelAction::DeployDragonLadyAtBase),
+                PanelButton::DoubaoDeploy => Some(CheatPanelAction::DeployDoubaoAtBase),
                 PanelButton::HelperAllySwToggle => Some(CheatPanelAction::ToggleHelperAllySw),
                 PanelButton::AiSetAllegiance(a) => {
                     self.snapshot.ai_doctrine.selected_allegiance = a;

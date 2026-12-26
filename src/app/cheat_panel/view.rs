@@ -2314,6 +2314,16 @@ fn draw_helper_deploy_tab(
         pal,
         ButtonTone::Primary,
     );
+    draw_button(
+        view,
+        font,
+        layout.helper_doubao_btn,
+        "豆包参战",
+        HitTarget::Button(PanelButton::DoubaoDeploy),
+        state,
+        pal,
+        ButtonTone::Primary,
+    );
 
     view.group_box(
         font,

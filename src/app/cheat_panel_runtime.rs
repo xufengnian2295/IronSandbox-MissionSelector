@@ -61,6 +61,7 @@ pub struct AdmissionFacts {
 /// targeting flow for Helper AI MCV deployment, Selected-Unit Teleport, and Tactical Beacons.
 pub const MAP_ORDER_DEPLOY_HELPER_AI: &str = "__ALLY_AI_MCV__";
 pub const MAP_ORDER_DEPLOY_DRAGON_LADY: &str = "__DRAGON_LADY_MCV__";
+pub const MAP_ORDER_DEPLOY_DOUBAO: &str = "__DOUBAO_MCV__";
 pub const MAP_ORDER_TELEPORT_SELECTED: &str = "__TELEPORT_SELECTED__";
 pub const MAP_ORDER_HELPER_ATTACK_BEACON: &str = "__HELPER_BEACON_ATTACK__";
 pub const MAP_ORDER_HELPER_AIR_BEACON: &str = "__HELPER_BEACON_AIR__";
@@ -559,6 +560,8 @@ pub fn service(
                 "点图投放动态AI: 普通左键1家 / Shift+连点或拖动批量 (右键/Esc 取消)".to_owned()
             } else if order.type_id() == MAP_ORDER_DEPLOY_DRAGON_LADY {
                 "点击地图选择龙娘基地车落点 (右键/Esc 取消)".to_owned()
+            } else if order.type_id() == MAP_ORDER_DEPLOY_DOUBAO {
+                "点击地图选择豆包基地车落点 (右键/Esc 取消)".to_owned()
             } else if order.type_id() == MAP_ORDER_TELEPORT_SELECTED {
                 "点击地图任意位置瞬移选中部队 (右键/Esc 取消)".to_owned()
             } else if order.type_id() == MAP_ORDER_HELPER_ATTACK_BEACON {
@@ -2267,6 +2270,34 @@ fn apply_action(ctx: &mut CheatApplyContext<'_>, action: CheatPanelAction) {
             ));
             ctx.panel.set_status(format!(
                 "请选择龙娘基地车落点（阵营 {}，右键/Esc 取消）",
+                side + 1
+            ));
+        }
+        CheatPanelAction::DeployDoubaoAtBase => {
+            close_unmodified_recording(ctx);
+            let Some(rt) = ctx.sim_runtime.write_sim(SimWrite::Debug) else {
+                return;
+            };
+            let ai_settings = rt.simulation.trainer_ai_doctrine().clone();
+            let side = ai_settings.selected_side.clamp(0, 3);
+            ctx.input.cancel_tactical_drag();
+            if ctx
+                .input
+                .targeting_mode()
+                .and_then(TargetingMode::as_super_weapon)
+                .is_some()
+            {
+                ctx.input.clear_targeting_mode();
+                ctx.input.armed_super_weapon_building_mut().clear();
+            }
+            *ctx.input.skirmish_spawn_slot_mut() = Some(SpawnOrder::new_for_house(
+                MAP_ORDER_DEPLOY_DOUBAO.to_owned(),
+                1,
+                None,
+                Some(side.to_string()),
+            ));
+            ctx.panel.set_status(format!(
+                "请选择豆包基地车落点（阵营 {}，右键/Esc 取消）",
                 side + 1
             ));
         }

@@ -1183,6 +1183,8 @@ fn place_skirmish_spawn(
         == Some(crate::app::cheat_panel_runtime::MAP_ORDER_DEPLOY_HELPER_AI);
     let is_dragon_lady_deploy = special_order.as_deref()
         == Some(crate::app::cheat_panel_runtime::MAP_ORDER_DEPLOY_DRAGON_LADY);
+    let is_doubao_deploy = special_order.as_deref()
+        == Some(crate::app::cheat_panel_runtime::MAP_ORDER_DEPLOY_DOUBAO);
     let is_teleport_selected = special_order.as_deref()
         == Some(crate::app::cheat_panel_runtime::MAP_ORDER_TELEPORT_SELECTED);
     let is_beacon_attack = special_order.as_deref()
@@ -1206,6 +1208,7 @@ fn place_skirmish_spawn(
         || has_target_house
         || is_helper_deploy
         || is_dragon_lady_deploy
+        || is_doubao_deploy
         || is_teleport_selected
         || is_beacon_attack
         || is_beacon_air
@@ -1232,7 +1235,7 @@ fn place_skirmish_spawn(
         .simulation;
     let terrain = sim_tick::tactical_cells(sim).ok_or("VERA:CheatPointAtMap")?;
     let cell = sim_tick::world_point_to_cell(x, y, Some(terrain));
-    if is_dragon_lady_deploy {
+    if is_dragon_lady_deploy || is_doubao_deploy {
         if !sim.trainer_modified() {
             sim_tick::close_home_replay_segment_for_new_timeline(
                 &state.match_state.sim_runtime,
@@ -1248,11 +1251,20 @@ fn place_skirmish_spawn(
             .and_then(|value| value.parse::<i32>().ok())
             .unwrap_or(0)
             .clamp(0, 3);
-        let doctrine_id = match side {
-            0 => "dragon_lady_side0",
-            1 => "dragon_lady_side1",
-            2 => "dragon_lady_side2",
-            _ => "dragon_lady_side3",
+        let doctrine_id = if is_doubao_deploy {
+            match side {
+                0 => "doubao_side0",
+                1 => "doubao_side1",
+                2 => "doubao_side2",
+                _ => "doubao_side3",
+            }
+        } else {
+            match side {
+                0 => "dragon_lady_side0",
+                1 => "dragon_lady_side1",
+                2 => "dragon_lady_side2",
+                _ => "dragon_lady_side3",
+            }
         };
         let Some(rt) = state
             .match_state
@@ -1281,7 +1293,8 @@ fn place_skirmish_spawn(
             &house_key,
         );
         return Ok(format!(
-            "龙娘已在 ({},{}) 加入战场：{house_key} / {mcv_type} · 盟友关系自动适配 · 精英难度",
+            "{}已在 ({},{}) 加入战场：{house_key} / {mcv_type} · 盟友关系自动适配 · 精英难度",
+            if is_doubao_deploy { "豆包" } else { "龙娘" },
             cell.0, cell.1
         ));
     }
