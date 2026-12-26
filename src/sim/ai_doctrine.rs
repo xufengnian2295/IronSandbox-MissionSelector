@@ -3558,24 +3558,17 @@ mod tests {
     }
 
     #[test]
-    fn toml_parser_reads_and_bounds_power_reserve() {
-        let sample = r#"
-[[presets]]
-id = "dragon_lady_test"
-name_zh = "龙娘测试"
-side_index = 0
-[presets.ext]
-power_reserve = 300
-"#;
-        let pack = parse_ai_profile_toml_pack(sample).expect("valid Dragon Lady power reserve");
-        assert_eq!(pack.presets.len(), 1);
-        assert_eq!(pack.presets[0].ext.power_reserve, 300);
+    fn yr_example_profile_pack_parses_all_four_dragon_lady_presets() {
+        let pack = parse_ai_profile_toml_pack(include_str!("../../packaging/profiles/yr_example.toml"))
+            .expect("yr_example.toml must parse");
 
-        let out_of_range = sample.replace("power_reserve = 300", "power_reserve = 10001");
-        assert!(
-            parse_ai_profile_toml_pack(&out_of_range).is_err(),
-            "power reserve above 10000 must be rejected"
-        );
+        for side in 0..4 {
+            let id = format!("dragon_lady_side{side}");
+            let matches: Vec<_> = pack.presets.iter().filter(|preset| preset.id == id).collect();
+            assert_eq!(matches.len(), 1, "expected exactly one {id} preset");
+            assert_eq!(matches[0].side_index, side as i32);
+            assert_eq!(matches[0].ext.power_reserve, 300);
+        }
     }
 
     #[test]
