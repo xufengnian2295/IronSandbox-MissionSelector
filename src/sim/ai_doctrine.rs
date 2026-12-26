@@ -691,7 +691,7 @@ impl AiDoctrinePreset {
 pub enum AiProfileSet {
     /// External 4-side tactical pack activated when its `require_all_types` header matches `RuleSet`.
     CustomFourSide = 0,
-    /// Built-in 3-faction Vanilla Yuri's Revenge tactical catalog + 10 universal 4th-side pure-attribute presets.
+    /// Built-in 3-faction Vanilla Yuri's Revenge tactical catalog + 10 universal 4th-side pure-attribute presets, plus 4 Dragon Lady profiles.
     #[default]
     YrVanilla = 1,
 }
@@ -2344,7 +2344,7 @@ pub fn all_custom_four_side_presets() -> &'static [AiDoctrinePreset] {
         .map_or_else(all_yr_vanilla_presets, |p| p.presets)
 }
 
-/// All 40 loaded Vanilla Yuri's Revenge + universal 4th-side tactical doctrine presets (10 per side).
+/// All 44 loaded Vanilla Yuri's Revenge + universal 4th-side tactical doctrine presets (11 per side, including Dragon Lady).
 pub fn all_yr_vanilla_presets() -> &'static [AiDoctrinePreset] {
     loaded_ai_catalog().yr_vanilla
 }
@@ -3487,9 +3487,9 @@ mod tests {
     use std::collections::BTreeSet;
 
     #[test]
-    fn forty_yr_example_toml_presets_ten_per_side_unique_ids() {
+    fn forty_four_yr_example_presets_eleven_per_side_unique_ids() {
         let yr_presets = all_yr_vanilla_presets();
-        assert_eq!(yr_presets.len(), 40);
+        assert_eq!(yr_presets.len(), 44);
 
         const RETAIL_YR_ALLOWLIST: &[&str] = &[
             "E1", "GGI", "JUMPJET", "CLEG", "SNIPE", "TANY", "MTNK", "FV", "ROBO", "TNKD",
@@ -3516,12 +3516,16 @@ mod tests {
                 "yr_vanilla threshold too low for {}",
                 p.id
             );
-            assert_eq!(
-                p.ext,
-                &AiPresetExt::EMPTY,
-                "built-in yr_vanilla preset {} must carry &AiPresetExt::EMPTY",
-                p.id
-            );
+            if p.id.starts_with("dragon_lady_side") {
+                assert_eq!(p.ext.power_reserve, 300, "Dragon Lady power reserve");
+            } else {
+                assert_eq!(
+                    p.ext,
+                    &AiPresetExt::EMPTY,
+                    "built-in yr_vanilla preset {} must carry &AiPresetExt::EMPTY",
+                    p.id
+                );
+            }
             for &u in p.preferred_units {
                 assert!(
                     RETAIL_YR_ALLOWLIST
@@ -3533,11 +3537,11 @@ mod tests {
             }
             counts[p.side_index as usize] += 1;
         }
-        assert_eq!(counts, [10, 10, 10, 10], "yr_vanilla must have 10 presets per side");
+        assert_eq!(counts, [11, 11, 11, 11], "yr_vanilla must have 11 presets per side");
         for side in 0..=3 {
             assert_eq!(
                 presets_for_side_in_set(side, AiProfileSet::YrVanilla).count(),
-                10
+                11
             );
             assert_eq!(
                 default_preset_for_side_in_set(side, AiProfileSet::YrVanilla).side_index,

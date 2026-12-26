@@ -1271,6 +1271,7 @@ pub(crate) fn dynamic_power_surplus(
 
     let wf_disabled = preset.is_some_and(|p| p.ext.factory_caps.war_factory == Some(0));
     let mut has_power_plant = false;
+    let mut has_factory = false;
     for &id in entities.owned_ids(owner, EntityCategory::Structure) {
         let Some(e) = entities.get(id) else {
             continue;
@@ -1291,10 +1292,11 @@ pub(crate) fn dynamic_power_surplus(
                 _ => false,
             }
         {
-            return 200;
+            has_factory = true;
         }
     }
-    if has_power_plant { 25 } else { 200 }
+    let baseline = if has_factory || !has_power_plant { 200 } else { 25 };
+    baseline.max(preset.map_or(0, |p| p.ext.power_reserve))
 }
 
 /// One-shot mine/trap spawners can trigger endless same-cell rebuilds on dynamic AIs.

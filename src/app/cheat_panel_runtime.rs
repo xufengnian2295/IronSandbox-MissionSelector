@@ -2239,6 +2239,34 @@ fn apply_action(ctx: &mut CheatApplyContext<'_>, action: CheatPanelAction) {
                 Err(err) => ctx.panel.set_status(format!("投放动态AI失败: {err}")),
             }
         }
+        CheatPanelAction::DeployDragonLadyAtBase => {
+            close_unmodified_recording(ctx);
+            let Some(rt) = ctx.sim_runtime.write_sim(SimWrite::Debug) else {
+                return;
+            };
+            let side = rt.simulation.trainer_ai_doctrine().selected_side.clamp(0, 3);
+            let doctrine_id = match side {
+                0 => "dragon_lady_side0",
+                1 => "dragon_lady_side1",
+                2 => "dragon_lady_side2",
+                _ => "dragon_lady_side3",
+            };
+            match rt.simulation.trainer_spawn_dynamic_ai_at_cell(
+                None,
+                crate::sim::ai_doctrine::AiSpawnAllegiance::AllyHelper,
+                side,
+                Some(doctrine_id),
+                &rt.resources.rules,
+            ) {
+                Ok((house_key, mcv_type)) => {
+                    assign_helper_ai_color(ctx.house_colors, &rt.resources.rules, &house_key);
+                    ctx.panel.set_status(format!(
+                        "龙娘已加入战场：{house_key} / {mcv_type} · 盟友关系自动适配 · 精英难度 · 标准经济"
+                    ));
+                }
+                Err(err) => ctx.panel.set_status(format!("龙娘加入战场失败: {err}")),
+            }
+        }
         CheatPanelAction::DismissAllDynamicAis => {
             close_unmodified_recording(ctx);
             let Some(rt) = ctx.sim_runtime.write_sim(SimWrite::Debug) else {

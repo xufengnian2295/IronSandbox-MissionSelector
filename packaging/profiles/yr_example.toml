@@ -1,4 +1,4 @@
-# IronSandbox 外置 AI 战术权重表示例 — 原版《尤里的复仇》三阵营 + 通用第四阵营 40 套战术
+# IronSandbox 外置 AI 战术权重表示例 — 原版《尤里的复仇》三阵营 + 通用第四阵营 44 套战术（含龙娘四阵营配置）
 # 放置目录：<IronSandbox目录>/profiles/*.toml
 # 纯明文单位 ID 与战术权重参数，100% 零版权资产；玩家可用记事本自由新增或定制专属模组配置包。
 #
@@ -56,7 +56,7 @@ profile_set = "yr_vanilla"
 side_names_zh = ["盟军", "苏军", "尤里", "第四阵营"]
 
 # =============================================================================
-# Side 0: 原版尤复 · 盟军 (10 套)
+# Side 0: 原版尤复 · 盟军 (10 套 + 龙娘)
 # =============================================================================
 [[presets]]
 id = "yr_allied_armor_flyinf"
@@ -826,3 +826,89 @@ anti_air = 55
 fighter = 15
 bomber = 15
 superweapon = 15
+
+
+# 龙娘精英指挥官：各阵营独立入口，共用均衡多兵种战术与更高电力安全储备。
+[[presets]]
+id = "dragon_lady_side0"
+name_zh = "龙娘精英指挥官"
+side_index = 0
+country_hint = ""
+style = "InfantryArmorCombined"
+tempo = "T3HighTech"
+attack_threshold = 7
+preferred_units = []
+[presets.weights]
+infantry = 60
+light_armor = 55
+heavy_armor = 80
+artillery = 65
+anti_air = 80
+fighter = 55
+bomber = 45
+superweapon = 25
+[presets.ext]
+power_reserve = 300
+
+[[presets]]
+id = "dragon_lady_side1"
+name_zh = "龙娘精英指挥官"
+side_index = 1
+country_hint = ""
+style = "InfantryArmorCombined"
+tempo = "T3HighTech"
+attack_threshold = 7
+preferred_units = []
+[presets.weights]
+infantry = 55
+light_armor = 60
+heavy_armor = 85
+artillery = 70
+anti_air = 85
+fighter = 45
+bomber = 50
+superweapon = 25
+[presets.ext]
+power_reserve = 300
+
+[[presets]]
+id = "dragon_lady_side2"
+name_zh = "龙娘精英指挥官"
+side_index = 2
+country_hint = ""
+style = "InfantryArmorCombined"
+tempo = "T3HighTech"
+attack_threshold = 7
+preferred_units = []
+[presets.weights]
+infantry = 55
+light_armor = 55
+heavy_armor = 75
+artillery = 70
+anti_air = 85
+fighter = 55
+bomber = 45
+superweapon = 25
+[presets.ext]
+power_reserve = 300
+
+[[presets]]
+id = "dragon_lady_side3"
+name_zh = "龙娘精英指挥官"
+side_index = 3
+country_hint = ""
+style = "InfantryArmorCombined"
+tempo = "T3HighTech"
+attack_threshold = 7
+preferred_units = []
+[presets.weights]
+infantry = 55
+light_armor = 60
+heavy_armor = 80
+artillery = 65
+anti_air = 80
+fighter = 55
+bomber = 50
+superweapon = 25
+[presets.ext]
+power_reserve = 300

@@ -342,6 +342,8 @@ pub struct AiPresetExt {
     pub defense_after_production: bool,
     pub defense_build_time_pct: u16,
     pub defense_power_drain_pct: u16,
+    /// Minimum spare power reserve before this commander starts power-hungry buildings.
+    pub power_reserve: i32,
     pub bypass_build_limit_types: &'static [&'static str],
     pub forbidden_buildings: &'static [&'static str],
     pub defense_crawl: bool,
@@ -389,6 +391,7 @@ impl AiPresetExt {
         defense_after_production: false,
         defense_build_time_pct: 100,
         defense_power_drain_pct: 100,
+        power_reserve: 0,
         bypass_build_limit_types: &[],
         forbidden_buildings: &[],
         defense_crawl: false,
@@ -1132,6 +1135,7 @@ pub(super) fn leak_owned_preset_ext(owned: OwnedAiPresetExt) -> &'static AiPrese
         defense_after_production: owned.defense_after_production,
         defense_build_time_pct: owned.defense_build_time_pct,
         defense_power_drain_pct: owned.defense_power_drain_pct,
+        power_reserve: owned.power_reserve,
         bypass_build_limit_types: leak_str_slice(owned.bypass_build_limit_types),
         forbidden_buildings: leak_str_slice(owned.forbidden_buildings),
         defense_crawl: owned.defense_crawl,
@@ -2308,6 +2312,15 @@ pub(super) fn apply_preset_ext_kv(
                 ));
             }
             ext.defense_power_drain_pct = pct as u16;
+        }
+        "power_reserve" => {
+            let reserve = val_as_i64(val, line_no, key)?;
+            if !(0..=10_000).contains(&reserve) {
+                return Err(format!(
+                    "line {line_no}: power_reserve {reserve} out of range 0..=10000"
+                ));
+            }
+            ext.power_reserve = reserve as i32;
         }
         "defense_power_drain_multiplier" => {
             let mult = val_as_f64(val, line_no, key)?;

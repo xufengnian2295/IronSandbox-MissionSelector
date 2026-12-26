@@ -4652,6 +4652,7 @@ impl Simulation {
                 let terrain_type = rules.terrain_object_type_case_insensitive(type_name)?;
                 let is_woodland_decoration = terrain_type.armor_id() == crate::rules::armor::ArmorId::WOOD
                     && terrain_type.insignificant
+                    && terrain_type.is_flammable
                     && !terrain_type.spawns_tiberium
                     && !terrain_type.is_veinhole;
                 is_woodland_decoration.then_some(object.stable_id())
