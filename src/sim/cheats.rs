@@ -4676,7 +4676,7 @@ impl Simulation {
 
     /// Spawn a single dynamic AI house at `cell` (or near base / interior if `None`) with
     /// explicit `allegiance` (`AllyHelper` / `EnemyReinforcement` / `IndependentWarlord`),
-    /// `side` (`0..=3`), and `doctrine_id` (from the 40-preset catalog).
+    /// `side` (`0..=3`), and `doctrine_id` (from the loaded built-in or custom catalog).
     pub fn trainer_spawn_dynamic_ai_at_cell(
         &mut self,
         cell: Option<(u16, u16)>,

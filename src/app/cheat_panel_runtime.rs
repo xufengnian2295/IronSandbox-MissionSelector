@@ -2244,7 +2244,8 @@ fn apply_action(ctx: &mut CheatApplyContext<'_>, action: CheatPanelAction) {
             let Some(rt) = ctx.sim_runtime.write_sim(SimWrite::Debug) else {
                 return;
             };
-            let side = rt.simulation.trainer_ai_doctrine().selected_side.clamp(0, 3);
+            let ai_settings = rt.simulation.trainer_ai_doctrine().clone();
+            let side = ai_settings.selected_side.clamp(0, 3);
             let doctrine_id = match side {
                 0 => "dragon_lady_side0",
                 1 => "dragon_lady_side1",
@@ -2261,7 +2262,9 @@ fn apply_action(ctx: &mut CheatApplyContext<'_>, action: CheatPanelAction) {
                 Ok((house_key, mcv_type)) => {
                     assign_helper_ai_color(ctx.house_colors, &rt.resources.rules, &house_key);
                     ctx.panel.set_status(format!(
-                        "龙娘已加入战场：{house_key} / {mcv_type} · 盟友关系自动适配 · 精英难度 · 标准经济"
+                        "龙娘已加入战场：{house_key} / {mcv_type} · 盟友关系自动适配 · 精英难度 · {} / {}",
+                        ai_settings.build_mode.short_label_zh(),
+                        ai_settings.prod_speed.label_zh(),
                     ));
                 }
                 Err(err) => ctx.panel.set_status(format!("龙娘加入战场失败: {err}")),
