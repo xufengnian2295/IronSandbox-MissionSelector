@@ -4650,11 +4650,13 @@ impl Simulation {
                 }
                 let type_name = self.interner.resolve(object.type_ref());
                 let terrain_type = rules.terrain_object_type_case_insensitive(type_name)?;
-                let is_woodland_decoration = terrain_type.armor_id() == crate::rules::armor::ArmorId::WOOD
-                    && terrain_type.insignificant
-                    && terrain_type.is_flammable
-                    && !terrain_type.spawns_tiberium
-                    && !terrain_type.is_veinhole;
+                let is_woodland_decoration = is_tree_clear_candidate(
+                    terrain_type.armor_id(),
+                    terrain_type.insignificant,
+                    terrain_type.is_flammable,
+                    terrain_type.spawns_tiberium,
+                    terrain_type.is_veinhole,
+                );
                 is_woodland_decoration.then_some(object.stable_id())
             })
             .collect();
@@ -17933,5 +17935,52 @@ Armor=wood
             })
             .count();
         assert_eq!(live_e2, 2, "non-Ares barracks + Cloning Vat must place 2 live infantry");
+    }
+}
+
+/// Conservative tree/decor classifier for the one-click terrain cleanup.
+/// Flammability is required because Wood + Insignificant also describes non-tree props.
+fn is_tree_clear_candidate(
+    armor: crate::rules::armor::ArmorId,
+    insignificant: bool,
+    flammable: bool,
+    spawns_tiberium: bool,
+    is_veinhole: bool,
+) -> bool {
+    armor == crate::rules::armor::ArmorId::WOOD
+        && insignificant
+        && flammable
+        && !spawns_tiberium
+        && !is_veinhole
+}
+
+#[cfg(test)]
+mod tree_clear_candidate_tests {
+    use super::*;
+
+    fn candidate(
+        armor: crate::rules::armor::ArmorId,
+        insignificant: bool,
+        flammable: bool,
+        spawns_tiberium: bool,
+        is_veinhole: bool,
+    ) -> bool {
+        is_tree_clear_candidate(armor, insignificant, flammable, spawns_tiberium, is_veinhole)
+    }
+
+    #[test]
+    fn tree_clear_requires_wood_insignificant_and_flammable() {
+        use crate::rules::armor::ArmorId;
+        assert!(candidate(ArmorId::WOOD, true, true, false, false));
+        assert!(!candidate(ArmorId::WOOD, true, false, false, false));
+        assert!(!candidate(ArmorId::WOOD, false, true, false, false));
+        assert!(!candidate(ArmorId::NONE, true, true, false, false));
+    }
+
+    #[test]
+    fn tree_clear_preserves_tiberium_spawners_and_veinholes() {
+        use crate::rules::armor::ArmorId;
+        assert!(!candidate(ArmorId::WOOD, true, true, true, false));
+        assert!(!candidate(ArmorId::WOOD, true, true, false, true));
     }
 }
