@@ -1072,78 +1072,92 @@ fn enemy_sw_mutation_injection(
     Some((at, index))
 }
 
-/// Keep dynamic AI superweapon starts behind a real power margin. The same
-/// predicate is used by expansion planning, the current base-plan chooser,
-/// and the background building queue so those paths cannot fight each other.
-fn dynamic_ai_sw_power_margin_ready(
+/// Low power is an absolute lock (only power-producing buildings may start).
+/// Otherwise the new building must fit inside the current surplus plus its category buffer.
+fn dynamic_ai_building_margin_ready(
     total_output: i32,
     total_drain: i32,
-    reserve: i32,
-    sw_drain: i32,
+    building_drain: i32,
+    buffer: i32,
     low_power: bool,
+    is_power_plant: bool,
 ) -> bool {
-    !low_power
-        && total_drain
-            .saturating_add(reserve.max(0))
-            .saturating_add(sw_drain.max(0))
-            <= total_output
+    if low_power {
+        return is_power_plant;
+    }
+    if building_drain <= 0 {
+        return true;
+    }
+    let current_surplus = total_output.saturating_sub(total_drain);
+    current_surplus >= building_drain.saturating_add(buffer.max(0))
 }
 
-/// Do not start a power-consuming dynamic-AI building unless the completed
-/// building can coexist with the configured safety reserve. The power-plant
-/// splice is attempted first; this is the final guard when no usable plant can
-/// be spliced (or the current power state is already in blackout).
 fn dynamic_ai_building_power_ready(
-    entities: &EntityStore,
-    interner: &StringInterner,
     rules: &RuleSet,
     power_states: &PowerStates,
     owner: InternedId,
-    preset: Option<&crate::sim::ai_doctrine::AiDoctrinePreset>,
     ty: &ObjectType,
 ) -> bool {
+    let is_power_plant = ty.power > 0;
     let Some(power) = power_states.get(&owner) else {
-        return false;
+        // If the power snapshot is unavailable, do not deadlock recovery power plants.
+        return is_power_plant;
     };
-    let reserve = power
-        .power_surplus(rules)
-        .max(dynamic_power_surplus(entities, interner, rules, owner, preset));
     let drain = crate::sim::power_system::scale_building_drain_for_preset_ext(
         ty.power_drain(),
         ty,
         power.offline_preset_ext(),
     );
-    dynamic_ai_sw_power_margin_ready(
+    let essential = ty.is_base_defense
+        || matches!(
+            ty.factory_type(),
+            Some(FactoryType::InfantryType | FactoryType::UnitType)
+        );
+    let buffer = if essential { 75 } else { 175 };
+    dynamic_ai_building_margin_ready(
         power.total_output(),
         power.total_drain(),
-        reserve,
         drain,
+        buffer,
         power.is_low_power(),
+        is_power_plant,
     )
 }
 
+#[cfg(test)]
+mod dynamic_ai_building_margin_tests {
+    use super::dynamic_ai_building_margin_ready;
+
+    #[test]
+    fn low_power_only_admits_power_producers() {
+        assert!(dynamic_ai_building_margin_ready(500, 600, 100, 75, true, true));
+        assert!(!dynamic_ai_building_margin_ready(500, 600, 0, 75, true, false));
+        assert!(!dynamic_ai_building_margin_ready(500, 600, 100, 175, true, false));
+    }
+
+    #[test]
+    fn ordinary_buildings_need_seventy_five_points_after_new_drain() {
+        assert!(dynamic_ai_building_margin_ready(500, 300, 125, 75, false, false));
+        assert!(!dynamic_ai_building_margin_ready(500, 300, 126, 75, false, false));
+    }
+
+    #[test]
+    fn high_drain_buildings_need_one_hundred_seventy_five_points_after_new_drain() {
+        assert!(dynamic_ai_building_margin_ready(500, 300, 25, 175, false, false));
+        assert!(!dynamic_ai_building_margin_ready(500, 300, 26, 175, false, false));
+    }
+}
+
 fn dynamic_ai_superweapon_power_ready(
-    entities: &EntityStore,
-    interner: &StringInterner,
+    _entities: &EntityStore,
+    _interner: &StringInterner,
     rules: &RuleSet,
     power_states: &PowerStates,
     owner: InternedId,
-    preset: Option<&crate::sim::ai_doctrine::AiDoctrinePreset>,
+    _preset: Option<&crate::sim::ai_doctrine::AiDoctrinePreset>,
     ty: &ObjectType,
 ) -> bool {
-    let Some(power) = power_states.get(&owner) else {
-        return false;
-    };
-    let reserve = power
-        .power_surplus(rules)
-        .max(dynamic_power_surplus(entities, interner, rules, owner, preset));
-    dynamic_ai_sw_power_margin_ready(
-        power.total_output(),
-        power.total_drain(),
-        reserve,
-        ty.power_drain(),
-        power.is_low_power(),
-    )
+    dynamic_ai_building_power_ready(rules, power_states, owner, ty)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1202,14 +1216,10 @@ fn queue_next_planned_building(
                             && !(sw_disabled
                                 && is_superweapon_building(rules, type_tech_levels, ty))
                             && (!crate::sim::cheats::trainer_is_dynamic_ai_house(debug_tools, owner)
-                                || !is_superweapon_building(rules, type_tech_levels, ty)
-                                || dynamic_ai_superweapon_power_ready(
-                                    &substrate.entities,
-                                    interner,
+                                || dynamic_ai_building_power_ready(
                                     rules,
                                     power_states,
                                     owner,
-                                    dyn_preset,
                                     ty,
                                 ))
                     })
@@ -2109,16 +2119,7 @@ pub(crate) fn choose_building(
             continue;
         }
         if is_dynamic_ai
-            && ty.power_drain() > 0
-            && !dynamic_ai_building_power_ready(
-                &substrate.entities,
-                interner,
-                rules,
-                power_states,
-                owner,
-                dyn_preset,
-                ty,
-            )
+            && !dynamic_ai_building_power_ready(rules, power_states, owner, ty)
         {
             // Never enter a long blackout merely because no replacement plant
             // was currently spliceable. Keep the expensive building planned,
