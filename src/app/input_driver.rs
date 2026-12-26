@@ -1181,6 +1181,8 @@ fn place_skirmish_spawn(
         .map(|order| order.type_id().to_owned());
     let is_helper_deploy = special_order.as_deref()
         == Some(crate::app::cheat_panel_runtime::MAP_ORDER_DEPLOY_HELPER_AI);
+    let is_dragon_lady_deploy = special_order.as_deref()
+        == Some(crate::app::cheat_panel_runtime::MAP_ORDER_DEPLOY_DRAGON_LADY);
     let is_teleport_selected = special_order.as_deref()
         == Some(crate::app::cheat_panel_runtime::MAP_ORDER_TELEPORT_SELECTED);
     let is_beacon_attack = special_order.as_deref()
@@ -1203,6 +1205,7 @@ fn place_skirmish_spawn(
     let use_trainer = is_campaign
         || has_target_house
         || is_helper_deploy
+        || is_dragon_lady_deploy
         || is_teleport_selected
         || is_beacon_attack
         || is_beacon_air
@@ -1229,6 +1232,59 @@ fn place_skirmish_spawn(
         .simulation;
     let terrain = sim_tick::tactical_cells(sim).ok_or("VERA:CheatPointAtMap")?;
     let cell = sim_tick::world_point_to_cell(x, y, Some(terrain));
+    if is_dragon_lady_deploy {
+        if !sim.trainer_modified() {
+            sim_tick::close_home_replay_segment_for_new_timeline(
+                &state.match_state.sim_runtime,
+                &mut state.match_state.match_diagnostics,
+                state.match_state.control.frame_stopped(),
+            );
+        }
+        let side = state
+            .match_state
+            .input
+            .skirmish_spawn()
+            .and_then(|order| order.target_label())
+            .and_then(|value| value.parse::<i32>().ok())
+            .unwrap_or(0)
+            .clamp(0, 3);
+        let doctrine_id = match side {
+            0 => "dragon_lady_side0",
+            1 => "dragon_lady_side1",
+            2 => "dragon_lady_side2",
+            _ => "dragon_lady_side3",
+        };
+        let Some(rt) = state
+            .match_state
+            .sim_runtime
+            .write_sim(crate::app::match_runtime::sim_host::SimWrite::Debug)
+        else {
+            return Err("VERA:CheatUnavailable");
+        };
+        let (house_key, mcv_type) = rt
+            .simulation
+            .trainer_spawn_dynamic_ai_at_cell(
+                Some(cell),
+                crate::sim::ai_doctrine::AiSpawnAllegiance::AllyHelper,
+                side,
+                Some(doctrine_id),
+                &rt.resources.rules,
+            )
+            .map_err(|_| "VERA:CheatUnavailable")?;
+        let (house_colors, _) = state
+            .match_state
+            .match_presentation
+            .house_colors_and_gadgets_mut();
+        crate::app::cheat_panel_runtime::assign_helper_ai_color(
+            house_colors,
+            &rt.resources.rules,
+            &house_key,
+        );
+        return Ok(format!(
+            "龙娘已在 ({},{}) 加入战场：{house_key} / {mcv_type} · 盟友关系自动适配 · 精英难度",
+            cell.0, cell.1
+        ));
+    }
     if is_helper_deploy {
         if !sim.trainer_modified() {
             sim_tick::close_home_replay_segment_for_new_timeline(
