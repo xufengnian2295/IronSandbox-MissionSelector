@@ -2294,6 +2294,16 @@ fn draw_helper_deploy_tab(
         pal,
         ButtonTone::Danger,
     );
+    draw_button(
+        view,
+        font,
+        layout.helper_tree_clear_btn,
+        "清理树木",
+        HitTarget::Button(PanelButton::ClearTrees),
+        state,
+        pal,
+        ButtonTone::Normal,
+    );
 
     view.group_box(
         font,

@@ -2254,6 +2254,16 @@ fn apply_action(ctx: &mut CheatApplyContext<'_>, action: CheatPanelAction) {
                 Err(err) => ctx.panel.set_status(format!("遣散动态AI失败: {err}")),
             }
         }
+        CheatPanelAction::ClearTrees => {
+            close_unmodified_recording(ctx);
+            let Some(rt) = ctx.sim_runtime.write_sim(SimWrite::Debug) else {
+                return;
+            };
+            match rt.simulation.trainer_clear_tree_objects(&rt.resources.rules) {
+                Ok(n) => ctx.panel.set_status(format!("已清理 {n} 个树木/木质植被对象")),
+                Err(err) => ctx.panel.set_status(format!("清理树木失败: {err}")),
+            }
+        }
         CheatPanelAction::CycleHelperAiStance => {
             apply_flags(ctx, |flags| {
                 flags.helper_ai_stance = (flags.helper_ai_stance + 1) % 3;

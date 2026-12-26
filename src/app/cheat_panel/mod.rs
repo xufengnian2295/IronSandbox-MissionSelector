@@ -831,6 +831,7 @@ pub enum PanelButton {
     HelperDraftArmy,
     HelperAbsorbAll,
     HelperDismissAll,
+    ClearTrees,
     HelperAllySwToggle,
     AiSetAllegiance(AiSpawnAllegiance),
     AiSelectSide(i32),
@@ -1097,6 +1098,7 @@ pub enum CheatPanelAction {
     SaveDefaultConfig,
     LoadSavedProfile,
     ToggleMassBattleFastRender,
+    ClearTrees,
     Action(TrainerAction),
     AddCredits(i32),
     SetCredits(i32),
@@ -1352,6 +1354,7 @@ pub struct PanelLayout {
     pub helper_draft_btn: PanelRect,
     pub helper_absorb_btn: PanelRect,
     pub helper_dismiss_btn: PanelRect,
+    pub helper_tree_clear_btn: PanelRect,
     pub ai_matrix_group: PanelRect,
     pub ai_matrix_header: PanelRect,
     pub ai_build_mode_label: PanelRect,
@@ -3166,8 +3169,19 @@ impl CheatPanelData {
             PanelRect::new(helper_deploy_base_btn.right() + small_gap, dep_y, w_draft, dep_h);
         let helper_absorb_btn =
             PanelRect::new(helper_draft_btn.right() + small_gap, dep_y, w_abs, dep_h);
-        let helper_dismiss_btn =
-            PanelRect::new(helper_absorb_btn.right() + small_gap, dep_y, w_dis, dep_h);
+        let half_dis_w = (w_dis - small_gap).max(2.0 * s) * 0.5;
+        let helper_dismiss_btn = PanelRect::new(
+            helper_absorb_btn.right() + small_gap,
+            dep_y,
+            half_dis_w,
+            dep_h,
+        );
+        let helper_tree_clear_btn = PanelRect::new(
+            helper_dismiss_btn.right() + small_gap,
+            dep_y,
+            half_dis_w,
+            dep_h,
+        );
 
         let ai_matrix_group =
             PanelRect::new(inner_x, ai_deploy_group.bottom() + 6.0 * s, inner_w, 118.0 * s);
@@ -3753,6 +3767,7 @@ impl CheatPanelData {
             helper_draft_btn,
             helper_absorb_btn,
             helper_dismiss_btn,
+            helper_tree_clear_btn,
             ai_matrix_group,
             ai_matrix_header,
             ai_build_mode_label,
@@ -4256,6 +4271,7 @@ impl CheatPanelData {
                     (layout.helper_draft_btn, PanelButton::HelperDraftArmy),
                     (layout.helper_absorb_btn, PanelButton::HelperAbsorbAll),
                     (layout.helper_dismiss_btn, PanelButton::HelperDismissAll),
+                    (layout.helper_tree_clear_btn, PanelButton::ClearTrees),
                     (layout.helper_ally_sw_btn, PanelButton::HelperAllySwToggle),
                     (layout.ai_fighter_aa_btn, PanelButton::AiToggleFighterAa),
                     (layout.ai_unit_cap_btn, PanelButton::AiToggleUnitCap),
@@ -5075,6 +5091,7 @@ impl CheatPanelData {
                     Some(CheatPanelAction::Action(TrainerAction::AbsorbHelperAi))
                 }
                 PanelButton::HelperDismissAll => Some(CheatPanelAction::DismissAllDynamicAis),
+                PanelButton::ClearTrees => Some(CheatPanelAction::ClearTrees),
                 PanelButton::HelperAllySwToggle => Some(CheatPanelAction::ToggleHelperAllySw),
                 PanelButton::AiSetAllegiance(a) => {
                     self.snapshot.ai_doctrine.selected_allegiance = a;

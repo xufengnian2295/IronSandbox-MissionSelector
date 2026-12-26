@@ -4630,6 +4630,49 @@ impl Simulation {
         }
     }
 
+    /// Remove live wooden, insignificant terrain decorations from the current map.
+    /// Ore-spawning and veinhole terrain are deliberately excluded. Every object is
+    /// retired through the normal lifecycle path so cell occupancy and logic indexes stay coherent.
+    pub fn trainer_clear_tree_objects(
+        &mut self,
+        rules: &crate::rules::ruleset::RuleSet,
+    ) -> Result<usize, DebugToolsError> {
+        let owner = trainer_write_owner(&self.session, &self.debug_tools, &self.houses)?;
+        self.activate_sandbox(owner);
+
+        let candidates: Vec<u64> = self
+            .terrain_objects
+            .objects()
+            .values()
+            .filter_map(|object| {
+                if !object.is_live() || object.veinhole().is_some() {
+                    return None;
+                }
+                let type_name = self.interner.resolve(object.type_ref());
+                let terrain_type = rules.terrain_object_type_case_insensitive(type_name)?;
+                let is_woodland_decoration = terrain_type.armor_id() == crate::rules::armor::ArmorId::WOOD
+                    && terrain_type.insignificant
+                    && !terrain_type.spawns_tiberium
+                    && !terrain_type.is_veinhole;
+                is_woodland_decoration.then_some(object.stable_id())
+            })
+            .collect();
+
+        let mut removed = 0usize;
+        for stable_id in candidates {
+            if self.retire_non_entity_object(
+                stable_id,
+                crate::sim::world::lifecycle::UninitContext::new(rules),
+            ) {
+                removed += 1;
+            }
+        }
+        if removed > 0 {
+            self.note_revision();
+        }
+        Ok(removed)
+    }
+
     /// Spawn a single dynamic AI house at `cell` (or near base / interior if `None`) with
     /// explicit `allegiance` (`AllyHelper` / `EnemyReinforcement` / `IndependentWarlord`),
     /// `side` (`0..=3`), and `doctrine_id` (from the 40-preset catalog).
