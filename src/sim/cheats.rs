@@ -4650,14 +4650,13 @@ impl Simulation {
                 }
                 let type_name = self.interner.resolve(object.type_ref());
                 let terrain_type = rules.terrain_object_type_case_insensitive(type_name)?;
-                let is_woodland_decoration = is_tree_clear_candidate(
-                    terrain_type.armor_id(),
-                    terrain_type.insignificant,
-                    terrain_type.is_flammable,
+                let is_tree = is_tree_clear_candidate(
+                    &terrain_type.name,
+                    &terrain_type.object_name,
                     terrain_type.spawns_tiberium,
                     terrain_type.is_veinhole,
                 );
-                is_woodland_decoration.then_some(object.stable_id())
+                is_tree.then_some(object.stable_id())
             })
             .collect();
 
@@ -17938,20 +17937,23 @@ Armor=wood
     }
 }
 
-/// Conservative tree/decor classifier for the one-click terrain cleanup.
-/// Flammability is required because Wood + Insignificant also describes non-tree props.
+/// Classify tree terrain by its inherited rules `Name=` label, not by
+/// `IsFlammable=`: stock RA2/YR trees are explicitly `IsFlammable=no`, and
+/// RA2's flammability feature is not a reliable tree taxonomy. Tiberium
+/// spawners and veinhole terrain remain protected.
 fn is_tree_clear_candidate(
-    armor: crate::rules::armor::ArmorId,
-    insignificant: bool,
-    flammable: bool,
+    type_id: &str,
+    object_name: &str,
     spawns_tiberium: bool,
     is_veinhole: bool,
 ) -> bool {
-    armor == crate::rules::armor::ArmorId::WOOD
-        && insignificant
-        && flammable
-        && !spawns_tiberium
-        && !is_veinhole
+    let label = object_name.trim();
+    let lower = label.to_ascii_lowercase();
+    let named_as_tree = lower == "tree"
+        || lower.starts_with("tree ")
+        || lower.ends_with(" tree");
+    let classic_tree_id = label.is_empty() && type_id.to_ascii_uppercase().starts_with("TREE");
+    (named_as_tree || classic_tree_id) && !spawns_tiberium && !is_veinhole
 }
 
 #[cfg(test)]
@@ -17959,28 +17961,37 @@ mod tree_clear_candidate_tests {
     use super::*;
 
     fn candidate(
-        armor: crate::rules::armor::ArmorId,
-        insignificant: bool,
-        flammable: bool,
+        type_id: &str,
+        object_name: &str,
         spawns_tiberium: bool,
         is_veinhole: bool,
     ) -> bool {
-        is_tree_clear_candidate(armor, insignificant, flammable, spawns_tiberium, is_veinhole)
+        is_tree_clear_candidate(type_id, object_name, spawns_tiberium, is_veinhole)
     }
 
     #[test]
-    fn tree_clear_requires_wood_insignificant_and_flammable() {
-        use crate::rules::armor::ArmorId;
-        assert!(candidate(ArmorId::WOOD, true, true, false, false));
-        assert!(!candidate(ArmorId::WOOD, true, false, false, false));
-        assert!(!candidate(ArmorId::WOOD, false, true, false, false));
-        assert!(!candidate(ArmorId::NONE, true, true, false, false));
+    fn stock_tree_is_detected_even_when_not_flammable() {
+        // The stock TREExx rules use Name=Tree and IsFlammable=no.
+        assert!(candidate("TREE01", "Tree", false, false));
+        assert!(candidate("MO_PALM", "Palm Tree", false, false));
     }
 
     #[test]
-    fn tree_clear_preserves_tiberium_spawners_and_veinholes() {
-        use crate::rules::armor::ArmorId;
-        assert!(!candidate(ArmorId::WOOD, true, true, true, false));
-        assert!(!candidate(ArmorId::WOOD, true, true, false, true));
+    fn non_tree_terrain_decorations_are_preserved() {
+        assert!(!candidate("BOXES01", "Boxes", false, false));
+        assert!(!candidate("LT_GEN01", "lightpost generic 1", false, false));
+        assert!(!candidate("TREE01", "Tree", true, false));
+    }
+
+    #[test]
+    fn tiberium_and_veinhole_objects_are_preserved() {
+        assert!(!candidate("TIBTRE01", "Tiberium Tree", true, false));
+        assert!(!candidate("VEINTREE", "Veinhole Tree", false, true));
+    }
+
+    #[test]
+    fn classic_tree_ids_are_a_fallback_when_name_is_absent() {
+        assert!(candidate("TREE35", "", false, false));
+        assert!(!candidate("ROCK01", "", false, false));
     }
 }
