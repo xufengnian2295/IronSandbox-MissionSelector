@@ -4237,18 +4237,6 @@ fn building_site(
     site
 }
 
-/// The product's `Unlimbo(coord, 0)` at `site` (`0x004452D7`) and what follows
-/// it up to the wall fill. `BuildingClass::Unlimbo` admits the site through
-/// its `Can_Enter_Cell` (`sim::build_site`). A wall stamps its overlay and
-/// deletes the object (`0x00440774..0x00440865`), then fills towards the
-/// house's walls (`0x00445408`). Any other building stands and runs its
-/// Unlimbo's grant pass (`0x0050B1D0`); its Unlimbo queued Construction
-/// (`crate::sim::world::world_spawn::building_enter_idle_mode`), which keeps its owner's
-/// discovery from opening it; its slave manager takes the hand-off
-/// (`0x004452F0..0x004452FA`) and the queued Construction commences with no
-/// readiness check (`0x00445329..0x0044533F`). A computer house's yard stands
-/// in the Logic vector, which is re-read, so the new building's first Update
-/// follows later in the same frame.
 /// Dynamic helper houses are created outside the stock deploy path. Mark their
 /// completed buildings with the same native AI-repairable latch that stock
 /// non-player deployed buildings receive, so UpdateRepairAndPower can use its
@@ -4269,6 +4257,18 @@ fn mark_dynamic_ai_building_repairable(
     }
 }
 
+/// The product's `Unlimbo(coord, 0)` at `site` (`0x004452D7`) and what follows
+/// it up to the wall fill. `BuildingClass::Unlimbo` admits the site through
+/// its `Can_Enter_Cell` (`sim::build_site`). A wall stamps its overlay and
+/// deletes the object (`0x00440774..0x00440865`), then fills towards the
+/// house's walls (`0x00445408`). Any other building stands and runs its
+/// Unlimbo's grant pass (`0x0050B1D0`); its Unlimbo queued Construction
+/// (`crate::sim::world::world_spawn::building_enter_idle_mode`), which keeps its owner's
+/// discovery from opening it; its slave manager takes the hand-off
+/// (`0x004452F0..0x004452FA`) and the queued Construction commences with no
+/// readiness check (`0x00445329..0x0044533F`). A computer house's yard stands
+/// in the Logic vector, which is re-read, so the new building's first Update
+/// follows later in the same frame.
 fn place_building(
     sim: &mut Simulation,
     rules: &RuleSet,
