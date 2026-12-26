@@ -4097,3 +4097,32 @@ pub(crate) fn dynamic_ai_mass_air_early_airfield_pick(
         .min(nodes.len());
     Some((insert_at, chosen_idx))
 }
+#[cfg(all(test, tests_sim_a_b))]
+mod dragon_lady_power_reserve_tests {
+    use super::*;
+    use crate::rules::ini_parser::IniFile;
+
+    #[test]
+    fn dragon_lady_power_reserve_raises_the_opening_surplus_without_changing_baseline() {
+        let rules = RuleSet::from_ini(&IniFile::from_str("")).unwrap();
+        let mut interner = StringInterner::default();
+        let owner = interner.intern("DragonLady");
+        let entities = EntityStore::default();
+
+        assert_eq!(
+            dynamic_power_surplus(&entities, &interner, &rules, owner, None),
+            200,
+            "ordinary dynamic AI keeps the existing opening surplus"
+        );
+
+        let dragon_lady = crate::sim::ai_doctrine::all_yr_vanilla_presets()
+            .into_iter()
+            .find(|preset| preset.id == "dragon_lady_side0")
+            .expect("Dragon Lady side 0 preset must be registered");
+        assert_eq!(
+            dynamic_power_surplus(&entities, &interner, &rules, owner, Some(dragon_lady)),
+            300,
+            "Dragon Lady must honor the configured power reserve"
+        );
+    }
+}
