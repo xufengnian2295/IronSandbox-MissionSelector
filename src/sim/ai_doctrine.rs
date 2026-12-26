@@ -3501,6 +3501,7 @@ mod tests {
         ];
         let mut ids = BTreeSet::new();
         let mut counts = [0usize; 4];
+        let mut dragon_lady_sides = [false; 4];
         for p in yr_presets {
             assert!(ids.insert(p.id), "yr_vanilla duplicate preset id: {}", p.id);
             assert!(!p.name_zh.is_empty(), "yr_vanilla empty name for {}", p.id);
@@ -3516,7 +3517,12 @@ mod tests {
                 "yr_vanilla threshold too low for {}",
                 p.id
             );
-            if p.id.starts_with("dragon_lady_side") {
+            if let Some(side_suffix) = p.id.strip_prefix("dragon_lady_side") {
+                let side: usize = side_suffix.parse().expect("Dragon Lady preset side suffix");
+                assert!(side < 4, "unexpected Dragon Lady side in {}", p.id);
+                assert_eq!(p.side_index, side as u8, "Dragon Lady preset must match its side");
+                assert!(!dragon_lady_sides[side], "duplicate Dragon Lady side {side}");
+                dragon_lady_sides[side] = true;
                 assert_eq!(p.ext.power_reserve, 300, "Dragon Lady power reserve");
             } else {
                 assert_eq!(
@@ -3538,6 +3544,7 @@ mod tests {
             counts[p.side_index as usize] += 1;
         }
         assert_eq!(counts, [11, 11, 11, 11], "yr_vanilla must have 11 presets per side");
+        assert_eq!(dragon_lady_sides, [true; 4], "one Dragon Lady profile is required per side");
         for side in 0..=3 {
             assert_eq!(
                 presets_for_side_in_set(side, AiProfileSet::YrVanilla).count(),
