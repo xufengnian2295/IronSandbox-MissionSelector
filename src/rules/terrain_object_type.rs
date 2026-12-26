@@ -41,8 +41,12 @@ impl Default for ForestFireRules {
 /// mechanisms retain their existing gaps; this is not the complete native type.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TerrainObjectType {
-    /// Section name, e.g. "TIBTRE01".
+    /// Section name / type ID, e.g. "TIBTRE01".
     pub name: String,
+    /// Inherited AbstractTypeClass `Name=` field (e.g. "Tree", "Boxes",
+    /// "Tiberium Tree"). This is distinct from the section/type ID above.
+    #[serde(default)]
+    pub object_name: String,
     /// ObjectType ImageFile+1F8 and Theater+22C, retained by the process reader.
     image_file: String,
     theater: bool,
@@ -170,6 +174,7 @@ impl TerrainObjectType {
 
         let mut terrain = Self {
             name: name.to_string(),
+            object_name: section.read_name("Name", 0x31).unwrap_or_default().to_owned(),
             image_file: image.image().to_string(),
             theater: image.theater(),
             alpha_image: section.read_object_alpha_image(""),
