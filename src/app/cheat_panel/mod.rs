@@ -3160,7 +3160,7 @@ impl CheatPanelData {
             PanelRect::new(g_inner_x, ai_deploy_group.y + 5.0 * s, g_inner_w, 16.0 * s);
         let dep_y = ai_deploy_group.y + 25.0 * s;
         let dep_h = 28.0 * s;
-        let deploy_w = (g_inner_w - 6.0 * small_gap) / 7.0;
+        let deploy_w = (g_inner_w - 5.0 * small_gap) / 6.0;
         let helper_deploy_map_btn = PanelRect::new(g_inner_x, dep_y, deploy_w, dep_h);
         let helper_deploy_base_btn = PanelRect::new(
             helper_deploy_map_btn.right() + small_gap, dep_y, deploy_w, dep_h,
@@ -3177,9 +3177,7 @@ impl CheatPanelData {
         let helper_tree_clear_btn = PanelRect::new(
             helper_dismiss_btn.right() + small_gap, dep_y, deploy_w, dep_h,
         );
-        let helper_dragon_lady_btn = PanelRect::new(
-            helper_tree_clear_btn.right() + small_gap, dep_y, deploy_w, dep_h,
-        );
+        let helper_dragon_lady_btn = ai_doctrine_btns[9];
 
         let ai_matrix_group =
             PanelRect::new(inner_x, ai_deploy_group.bottom() + 6.0 * s, inner_w, 118.0 * s);
@@ -4246,7 +4244,7 @@ impl CheatPanelData {
                         return Some(HitTarget::Button(PanelButton::AiSelectSide(side)));
                     }
                 }
-                for (i, rect) in layout.ai_doctrine_btns.iter().enumerate() {
+                for (i, rect) in layout.ai_doctrine_btns.iter().take(9).enumerate() {
                     if rect.contains(px, py) {
                         return Some(HitTarget::Button(PanelButton::AiSelectDoctrineSlot(i)));
                     }
