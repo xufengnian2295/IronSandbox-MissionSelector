@@ -533,3 +533,21 @@ impl TerrainTypeReadState {
         Ok(())
     }
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_inherited_name_for_tree_terrain_types() {
+        let ini = crate::rules::ini_parser::IniFile::from_str(
+            "[TREE01]\nName=Tree\nIsFlammable=no\n",
+        );
+        let section = ini.section("TREE01").expect("tree section");
+        let terrain = TerrainObjectType::from_ini_section("TREE01", section);
+
+        assert_eq!(terrain.object_name, "Tree");
+        assert!(!terrain.is_flammable);
+    }
+}
