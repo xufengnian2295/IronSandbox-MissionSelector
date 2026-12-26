@@ -4954,6 +4954,6 @@ DeploysInto=SOME_TURRET
         assert!(!checked_countries.is_empty());
     }
 
-    #[path = "../../ai_doctrine_extra_tests.rs"]
+    #[path = "extra_tests.rs"]
     mod extra_tests;
 }
