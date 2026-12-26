@@ -2217,7 +2217,7 @@ fn draw_helper_deploy_tab(
         default_preset_for_side_in_set(cur_side, profile_set).id
     };
     for (slot_idx, preset) in presets_for_side_in_set(cur_side, profile_set)
-        .take(10)
+        .take(9)
         .enumerate()
     {
         let active = preset.id.eq_ignore_ascii_case(selected_id);
