@@ -4249,6 +4249,26 @@ fn building_site(
 /// readiness check (`0x00445329..0x0044533F`). A computer house's yard stands
 /// in the Logic vector, which is re-read, so the new building's first Update
 /// follows later in the same frame.
+/// Dynamic helper houses are created outside the stock deploy path. Mark their
+/// completed buildings with the same native AI-repairable latch that stock
+/// non-player deployed buildings receive, so UpdateRepairAndPower can use its
+/// ordinary paid repair flow.
+fn mark_dynamic_ai_building_repairable(
+    sim: &mut Simulation,
+    owner: InternedId,
+    product: u64,
+) {
+    if !crate::sim::cheats::trainer_is_dynamic_ai_house(&sim.debug_tools, owner) {
+        return;
+    }
+    if let Some(building) = sim.substrate.entities.get_mut(product)
+        && building.owner() == owner
+        && building.category() == crate::map::entities::EntityCategory::Structure
+    {
+        building.seldom.ai_sell_repair.make_repairable();
+    }
+}
+
 fn place_building(
     sim: &mut Simulation,
     rules: &RuleSet,
@@ -4281,6 +4301,7 @@ fn place_building(
         {
             return false;
         }
+        mark_dynamic_ai_building_repairable(sim, owner, product);
         if rules.npatch()
             && let Some(house) = sim.houses.get_mut(&owner)
         {
@@ -4351,6 +4372,7 @@ fn place_building(
         {
             return false;
         }
+        mark_dynamic_ai_building_repairable(sim, owner, product);
         // NPSE 2.0 building Exit_Object C2F1A3 releases only after
         // Unlimbo succeeds, including a wall that deleted its own object.
         if rules.npatch()
@@ -4379,6 +4401,7 @@ fn place_building(
     {
         return false;
     }
+    mark_dynamic_ai_building_repairable(sim, owner, product);
     // NPSE 2.0 building Exit_Object C2F1A3 precedes slave handoff and
     // mission callbacks after successful Unlimbo; failed placement retains it.
     if rules.npatch()

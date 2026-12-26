@@ -1921,9 +1921,10 @@ pub(crate) fn sync_dynamic_ai_preset_base_plan(
 
     let preset =
         crate::sim::ai_base_defense::dynamic_ai_preset_for_rules(debug_tools, &*houses, rules, owner)?;
-    if preset.ext.is_empty() {
-        return None;
-    }
+    // Empty extension data is the normal built-in doctrine case, not a
+    // reason to disable recovery. The inferred faction tech chain below still
+    // supplies the baseline ConYard/power/refinery/factory progression; ext
+    // fields merely add preset-specific filters and priorities.
     let include_naval = houses
         .get(&owner)
         .is_some_and(|h| h.ai_production().naval_allowed())
