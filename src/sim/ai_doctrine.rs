@@ -3520,7 +3520,7 @@ mod tests {
             if let Some(side_suffix) = p.id.strip_prefix("dragon_lady_side") {
                 let side: usize = side_suffix.parse().expect("Dragon Lady preset side suffix");
                 assert!(side < 4, "unexpected Dragon Lady side in {}", p.id);
-                assert_eq!(p.side_index, side as u8, "Dragon Lady preset must match its side");
+                assert_eq!(p.side_index, side as i32, "Dragon Lady preset must match its side");
                 assert!(!dragon_lady_sides[side], "duplicate Dragon Lady side {side}");
                 dragon_lady_sides[side] = true;
                 assert_eq!(p.ext.power_reserve, 300, "Dragon Lady power reserve");
