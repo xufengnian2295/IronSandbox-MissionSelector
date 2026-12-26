@@ -1127,7 +1127,7 @@ impl DebugToolsState {
         self.offline_sandbox_active() && self.flags.compat_sandbox_fixes
     }
 
-    /// Read the active AI Doctrine & Strategy state (40 presets, build mode, prod speed,
+    /// Read the active AI Doctrine & Strategy state (built-in and custom presets, build mode, prod speed,
     /// script profile, fighter AA flags, and up to 8 tactical beacons).
     pub fn ai_doctrine(&self) -> &crate::sim::ai_doctrine::AiDoctrineState {
         &self.ai_doctrine
