@@ -3524,14 +3524,14 @@ mod tests {
                 assert_eq!(p.side_index, side as i32, "Dragon Lady preset must match its side");
                 assert!(!dragon_lady_sides[side], "duplicate Dragon Lady side {side}");
                 dragon_lady_sides[side] = true;
-                assert_eq!(p.ext.power_reserve, 300, "Dragon Lady power reserve");
+                assert_eq!(p.ext.power_reserve, 900, "Dragon Lady power reserve");
             } else if let Some(side_suffix) = p.id.strip_prefix("doubao_side") {
                 let side: usize = side_suffix.parse().expect("Doubao preset side suffix");
                 assert!(side < 4, "unexpected Doubao side in {}", p.id);
                 assert_eq!(p.side_index, side as i32, "Doubao preset must match its side");
                 assert!(!doubao_sides[side], "duplicate Doubao side {side}");
                 doubao_sides[side] = true;
-                assert_eq!(p.ext.power_reserve, 400, "Doubao power reserve");
+                assert_eq!(p.ext.power_reserve, 900, "Doubao power reserve");
             } else {
                 assert_eq!(
                     p.ext,
@@ -3581,7 +3581,7 @@ mod tests {
                 .collect();
             assert_eq!(matches.len(), 1, "expected exactly one {id} preset");
             assert_eq!(matches[0].side_index, side as i32);
-            assert_eq!(matches[0].ext.power_reserve, 300);
+            assert_eq!(matches[0].ext.power_reserve, 900);
         }
     }
 

@@ -1296,7 +1296,10 @@ pub(crate) fn dynamic_power_surplus(
         }
     }
     let baseline = if has_factory || !has_power_plant { 200 } else { 25 };
-    baseline.max(preset.map_or(0, |p| p.ext.power_reserve))
+    // Dynamic campaign helpers must retain enough spare output for powered
+    // defenses and a tech building to coexist. A small opening plant should
+    // not unlock the Battle Lab/Radar tier and leave the base blacked out.
+    baseline.max(preset.map_or(0, |p| p.ext.power_reserve).max(900))
 }
 
 /// One-shot mine/trap spawners can trigger endless same-cell rebuilds on dynamic AIs.
@@ -2181,6 +2184,98 @@ pub(crate) fn sync_dynamic_ai_preset_base_plan(
                     house.base_plan_mut().move_ahead(prereq_pos, target_pos);
                 }
             }
+        }
+    }
+
+    // Recover the two core land-production facilities before non-essential
+    // tech expansion. A missing factory may already have a node buried behind
+    // Radar/Tech Lab in a campaign-authored plan; merely adding missing nodes
+    // and following prerequisite edges does not promote it when the tech graph
+    // has no direct edge to those later buildings.
+    {
+        let mut recovery_insert_at = {
+            let house = &houses[&owner];
+            let nodes = house.base_plan().nodes();
+            let min_pos = usize::from(
+                nodes.first()
+                    .and_then(|n| rules.building_type_at(n.type_or_control))
+                    .is_some_and(|t| t.construction_yard),
+            );
+            nodes.iter().position(|n| {
+                !node_satisfied(substrate, overlays, rules, owner, n, registry)
+                    && !rules.building_type_at(n.type_or_control).is_some_and(|t| {
+                        t.construction_yard
+                            || (t.power > 0 && t.building_upgrade().host().is_none())
+                            || crate::sim::commander_bridge::is_refinery(rules, t)
+                    })
+            }).unwrap_or(nodes.len()).max(min_pos).min(nodes.len())
+        };
+        for &factory_idx in &tech_chain {
+            let Some(factory_ty) = rules.building_type_at(factory_idx) else {
+                continue;
+            };
+            let is_barracks = factory_ty.factory_type() == Some(FactoryType::InfantryType)
+                && !factory_ty.is_base_defense;
+            let is_war_factory = factory_ty.factory_type() == Some(FactoryType::UnitType)
+                && !factory_ty.naval
+                && !factory_ty.is_base_defense;
+            if !is_barracks && !is_war_factory {
+                continue;
+            }
+            let has_live_category = substrate
+                .entities
+                .owned_ids(owner, EntityCategory::Structure)
+                .iter()
+                .any(|&id| {
+                    let Some(entity) = substrate.entities.get(id) else {
+                        return false;
+                    };
+                    if !entity.lifecycle.object_alive()
+                        || entity.lifecycle.in_limbo()
+                        || entity.death.is_dying()
+                    {
+                        return false;
+                    }
+                    let Some(existing_ty) = interner.object_type(entity.type_ref(), rules) else {
+                        return false;
+                    };
+                    if is_barracks {
+                        existing_ty.factory_type() == Some(FactoryType::InfantryType)
+                            && !existing_ty.is_base_defense
+                    } else {
+                        existing_ty.factory_type() == Some(FactoryType::UnitType)
+                            && !existing_ty.naval
+                            && !existing_ty.is_base_defense
+                    }
+                });
+            if has_live_category {
+                continue;
+            }
+            let house = &houses[&owner];
+            let existing_pos = house.base_plan().nodes().iter().position(|node| {
+                node.type_or_control == factory_idx
+                    && !node_satisfied(substrate, overlays, rules, owner, node, registry)
+            });
+            let Some(house) = houses.get_mut(&owner) else {
+                break;
+            };
+            if let Some(pos) = existing_pos {
+                if pos > recovery_insert_at {
+                    house.base_plan_mut().move_ahead(pos, recovery_insert_at);
+                }
+            } else {
+                house.base_plan_mut().insert(
+                    recovery_insert_at,
+                    BasePlanNode {
+                        type_or_control: factory_idx,
+                        packed_cell: 0,
+                        filled: false,
+                        retry_count: 0,
+                    },
+                );
+            }
+            recovery_insert_at = recovery_insert_at.saturating_add(1)
+                .min(house.base_plan().nodes().len());
         }
     }
 
@@ -4122,8 +4217,18 @@ mod dragon_lady_power_reserve_tests {
             .expect("Dragon Lady side 0 preset must be registered");
         assert_eq!(
             dynamic_power_surplus(&entities, &interner, &rules, owner, Some(dragon_lady)),
-            300,
-            "Dragon Lady must honor the configured power reserve"
+            900,
+            "Dragon Lady must retain the minimum campaign power safety reserve"
+        );
+
+        let doubao = crate::sim::ai_doctrine::all_yr_vanilla_presets()
+            .into_iter()
+            .find(|preset| preset.id == "doubao_side0")
+            .expect("Doubao side 0 preset must be registered");
+        assert_eq!(
+            dynamic_power_surplus(&entities, &interner, &rules, owner, Some(doubao)),
+            900,
+            "Doubao must retain the minimum campaign power safety reserve"
         );
     }
 }
