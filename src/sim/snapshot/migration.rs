@@ -392,13 +392,13 @@ const AI_BUILDING_QUEUE: u32 = 0x9B31_5227;
 // The stock and test writers both serialize this current layout; the
 // snapshot-layout binary reports 0xCB9510ED for each build.
 const CURRENT_WRITER_LAYOUT: u32 = 0xCB95_10ED;
-// Multi-silo superweapon charge banking (`stored_charges`) and trainer permanent
-// grants (`trainer_grant_mask`) joined `SuperWeaponInstance`; every earlier
-// writer stored neither, so both default to 0.
 const AI_BUILDING_QUEUE_FIELDS: (&str, &[&str]) = (
     "HouseAiProduction",
     &["queued_buildings", "queued_buildings_len"],
 );
+// Multi-silo superweapon charge banking (`stored_charges`) and trainer permanent
+// grants (`trainer_grant_mask`) joined `SuperWeaponInstance`; every earlier
+// writer stored neither, so both default to 0.
 const SUPERWEAPON_STORED_CHARGES_FIELDS: (&str, &[&str]) = (
     "SuperWeaponInstance",
     &["paid_selection_spent_ready", "stored_charges", "trainer_grant_mask"],
