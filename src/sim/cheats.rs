@@ -4549,7 +4549,7 @@ impl Simulation {
         Ok(dismissed)
     }
 
-    /// Read the active AI Doctrine & Strategy state (40 presets, build mode, prod speed,
+    /// Read the active AI Doctrine & Strategy state (built-in/custom presets, build mode, prod speed,
     /// script profile, fighter AA settings, and multi-target tactical beacons).
     pub fn trainer_ai_doctrine(&self) -> &crate::sim::ai_doctrine::AiDoctrineState {
         &self.debug_tools.ai_doctrine

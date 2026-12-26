@@ -3559,12 +3559,17 @@ mod tests {
 
     #[test]
     fn yr_example_profile_pack_parses_all_four_dragon_lady_presets() {
-        let pack = parse_ai_profile_toml_pack(include_str!("../../packaging/profiles/yr_example.toml"))
-            .expect("yr_example.toml must parse");
+        let pack =
+            parse_ai_profile_toml_pack(include_str!("../../packaging/profiles/yr_example.toml"))
+                .expect("yr_example.toml must parse");
 
         for side in 0..4 {
             let id = format!("dragon_lady_side{side}");
-            let matches: Vec<_> = pack.presets.iter().filter(|preset| preset.id == id).collect();
+            let matches: Vec<_> = pack
+                .presets
+                .iter()
+                .filter(|preset| preset.id == id)
+                .collect();
             assert_eq!(matches.len(), 1, "expected exactly one {id} preset");
             assert_eq!(matches[0].side_index, side as i32);
             assert_eq!(matches[0].ext.power_reserve, 300);
