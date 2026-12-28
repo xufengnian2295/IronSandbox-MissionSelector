@@ -1498,22 +1498,6 @@ fn rect_overlaps(a: [i32; 4], b: [i32; 4]) -> bool {
         && b[1] < a[1].saturating_add(a[3])
 }
 
-/// Which of DrawExtraInfo's texts a selected building shows, `None` for none.
-/// Without Ares, 43E7EF's separate non-allied Techno+210 display-bit arm is
-/// dormant: no writer found sets the bit nonzero (see
-/// `entity_status_pips_drawable`). 70AA88..70AAA4 admits the positive type
-/// Power arm only when the primary latch is clear; 70ABEA then tests that
-/// latch for PRIMARY.
-/// Ares 3.0 10015AB0 (hook 0x0043E7B0) also admits a building whose
-/// `SpyEffect.RevealProduction` spy bit the current house holds
-/// (`sim::spy_infiltration::DisplayProductionTo`); its DrawExtraInfo
-/// 10015F10 (hook 0x0070AA60) puts the Power arm first, shows a
-/// `Storage=` building's money to a house not allied to its owner,
-/// and PRIMARY only to an allied one. A `Fake=` type's TXT_FAKE
-/// (10015F10's first test, `TypeExt+0x5F`) replaces all three.
-/// These follow `ares_form`, as the spy bit and `Fake=` do.
-/// RESIDUAL: Ares' observer arms are not ported; an observer sees
-/// what the house it watches sees.
 /// The active product held by this exact AI building's factory.
 /// A missing or idle factory remains explicit rather than borrowing another
 /// factory's product from the same House.
@@ -1555,7 +1539,10 @@ fn teammate_building_status_text(
     object: &crate::rules::object_type::ObjectType,
     rules: &RuleSet,
 ) -> Option<BuildingStatusText> {
-    if object.construction_yard {
+    if object.construction_yard
+        || object.factory_type()
+            == Some(crate::rules::object_type::FactoryType::BuildingType)
+    {
         Some(BuildingStatusText::Construction)
     } else if crate::sim::commander_bridge::is_refinery(rules, object) {
         Some(BuildingStatusText::TeammateMoney)
@@ -1577,8 +1564,18 @@ fn teammate_building_status_text(
 }
 
 /// Which of DrawExtraInfo's texts a selected building shows, None for none.
-/// Teammate production and refinery money are presented only for allied houses
-/// other than the local player. Power remains on the original status path.
+/// Without Ares, 43E7EF's separate non-allied Techno+210 display-bit arm is
+/// dormant: no writer found sets the bit nonzero (see entity_status_pips_drawable).
+/// 70AA88..70AAA4 admits the positive type Power arm only when the primary latch
+/// is clear; 70ABEA then tests that latch for PRIMARY.
+/// Ares 3.0 10015AB0 (hook 0x0043E7B0) also admits a building whose
+/// SpyEffect.RevealProduction spy bit the current house holds
+/// (sim::spy_infiltration::DisplayProductionTo); its DrawExtraInfo 10015F10
+/// (hook 0x0070AA60) puts the Power arm first, shows a Storage= building's
+/// money to a house not allied to its owner, and PRIMARY only to an allied one.
+/// A Fake= type's TXT_FAKE (10015F10's first test, TypeExt+0x5F) replaces all three.
+/// Teammate production and refinery money are shown for allied houses other
+/// than the local player; the existing Power path is unchanged.
 fn building_status_text(
     entity: &ObjectRecord,
     object: &crate::rules::object_type::ObjectType,
