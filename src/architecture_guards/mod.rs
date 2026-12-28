@@ -621,7 +621,9 @@ fn engine_per_client_reads_have_pinned_callers() {
             &[
                 ("sim/anim_class/spawn.rs", 1),
                 ("sim/campaign_carry_over.rs", 2),
-                ("sim/cheats.rs", 1),
+                // The offline trainer's spectator admission asks the local house
+                // once to decide whether the seat is a spectator's.
+                ("sim/cheats.rs", 2),
                 ("sim/cloak_disguise.rs", 2),
                 ("sim/combat/aircraft_release.rs", 1),
                 ("sim/combat/world_fire.rs", 1),
@@ -710,8 +712,9 @@ fn engine_per_client_reads_have_pinned_callers() {
         (
             "is_observer_house",
             &[
-                // Offline trainer refuses a local observer, as skirmish_cheats does.
-                ("sim/cheats.rs", 1),
+                // The offline trainer admits a spectator seat so its panel can
+                // reach the map's houses; skirmish_cheats still refuses one.
+                ("sim/cheats.rs", 2),
                 // A client module's message from an observer is dropped;
                 // each peer holds the same observer list from the room.
                 ("sim/ext_modules/messages.rs", 1),

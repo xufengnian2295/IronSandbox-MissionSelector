@@ -14359,13 +14359,21 @@ mod tests {
     }
 
     #[test]
-    fn observer_house_is_rejected_even_in_offline_context() {
+    fn observer_house_admits_the_panel_but_still_writes_through_no_local_house() {
         let (mut sim, owner) = offline();
         sim.session.install_multiplayer_house_identity(
             crate::skirmish_modes::MpModeClass::Battle,
             vec![owner],
         );
-        assert!(!sim.trainer_available());
+        // A spectator seat opens the panel so it can reach the map's houses...
+        assert!(sim.trainer_available());
+        // ...while the write path still needs a house of its own, and the AI
+        // build rules keep the strict answer a spectator must not change.
+        assert!(!super::trainer_offline_strict(
+            &sim.session,
+            &sim.debug_tools,
+            &sim.houses
+        ));
         assert_eq!(
             sim.set_cheat_flags(CheatFlags {
                 reveal_map: true,
