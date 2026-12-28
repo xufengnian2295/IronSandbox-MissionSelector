@@ -1429,23 +1429,23 @@ pub(crate) fn build_building_status_render_instances(
             }
             BuildingStatusText::Construction => Cow::Owned(format!(
                 "Building: {}",
-                building_factory_product_name(sim, rules, csf, entity),
+                building_factory_product_name(sim, rules, csf, entity, object),
             )),
             BuildingStatusText::InfantryProduction => Cow::Owned(format!(
                 "Infantry: {}",
-                building_factory_product_name(sim, rules, csf, entity),
+                building_factory_product_name(sim, rules, csf, entity, object),
             )),
             BuildingStatusText::VehicleProduction => Cow::Owned(format!(
                 "Vehicle: {}",
-                building_factory_product_name(sim, rules, csf, entity),
+                building_factory_product_name(sim, rules, csf, entity, object),
             )),
             BuildingStatusText::NavalProduction => Cow::Owned(format!(
                 "Ship: {}",
-                building_factory_product_name(sim, rules, csf, entity),
+                building_factory_product_name(sim, rules, csf, entity, object),
             )),
             BuildingStatusText::AircraftProduction => Cow::Owned(format!(
                 "Aircraft: {}",
-                building_factory_product_name(sim, rules, csf, entity),
+                building_factory_product_name(sim, rules, csf, entity, object),
             )),
             // Teammate refinery credit and Ares' existing enemy Storage= arm
             // both read the owner's Available_Money (IHouse +0x18).
@@ -1517,30 +1517,85 @@ fn building_factory_product_name(
     rules: &RuleSet,
     csf: &crate::assets::csf_file::CsfFile,
     entity: &ObjectRecord,
+    object_type: &crate::rules::object_type::ObjectType,
 ) -> String {
-    let Some(factory) = sim
+    if let Some(factory) = sim
         .production()
         .factories()
         .building_factory(entity.stable_id())
         .filter(|factory| factory.owner() == entity.owner())
-    else {
-        return "Idle".to_owned();
-    };
-    let Some(product) = factory.object() else {
-        return "Idle".to_owned();
-    };
-    let type_name = sim.interner().resolve(product.type_id);
-    let product_type = rules.object(type_name);
-    let localized = crate::assets::csf_file::type_ui_name(
-        product_type.and_then(|object| object.ui_name.as_deref()),
-        Some(csf),
-    );
+    {
+        if let Some(product) = factory.object() {
+            return interned_display_name(sim, rules, csf, product.type_id);
+        }
+        if let Some(queued) = factory.queue().front() {
+            return interned_display_name(sim, rules, csf, queued.type_id);
+        }
+    }
+    // A computer house keeps its next unit in `HouseAiUnitChoices` and only
+    // holds it in a factory once that unit starts, so a factory of its own can
+    // answer with no held object while it is still producing.
+    if let Some(kind) = ai_unit_choice_kind(object_type)
+        && let Some(house) = sim.houses().get(&entity.owner())
+    {
+        let index = house.ai_unit_choices().get(kind);
+        if index >= 0
+            && let Some(chosen) = rules.type_array_at(kind.category(), index)
+        {
+            return object_type_display_name(csf, chosen);
+        }
+    }
+    "Idle".to_owned()
+}
+
+/// The [`UnitChoiceKind`](crate::sim::ai_unit_choice::UnitChoiceKind) a factory
+/// building fills; none for the rest, matching the status classes above.
+fn ai_unit_choice_kind(
+    object_type: &crate::rules::object_type::ObjectType,
+) -> Option<crate::sim::ai_unit_choice::UnitChoiceKind> {
+    use crate::rules::object_type::FactoryType;
+    use crate::sim::ai_unit_choice::UnitChoiceKind;
+    match object_type.factory_type()? {
+        FactoryType::InfantryType if !object_type.is_base_defense => {
+            Some(UnitChoiceKind::Infantry)
+        }
+        FactoryType::UnitType if !object_type.is_base_defense => Some(if object_type.naval {
+            UnitChoiceKind::NavalUnit
+        } else {
+            UnitChoiceKind::Unit
+        }),
+        FactoryType::AircraftType if !object_type.is_base_defense => {
+            Some(UnitChoiceKind::Aircraft)
+        }
+        _ => None,
+    }
+}
+
+fn interned_display_name(
+    sim: &crate::sim::world::Simulation,
+    rules: &RuleSet,
+    csf: &crate::assets::csf_file::CsfFile,
+    type_id: crate::sim::intern::InternedId,
+) -> String {
+    let type_name = sim.interner().resolve(type_id);
+    match rules.object(type_name) {
+        Some(product) => object_type_display_name(csf, product),
+        None => type_name.to_owned(),
+    }
+}
+
+fn object_type_display_name(
+    csf: &crate::assets::csf_file::CsfFile,
+    object: &crate::rules::object_type::ObjectType,
+) -> String {
+    let localized = crate::assets::csf_file::type_ui_name(object.ui_name.as_deref(), Some(csf));
     if !localized.is_empty() {
         localized
     } else {
-        product_type
-            .and_then(|object| object.name.clone())
-            .unwrap_or_else(|| type_name.to_owned())
+        object
+            .name
+            .clone()
+            .unwrap_or_else(|| object.id.clone())
     }
 }
 
