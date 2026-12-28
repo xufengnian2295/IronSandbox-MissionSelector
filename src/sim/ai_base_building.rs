@@ -3338,7 +3338,7 @@ fn power_plant_to_splice(
     // Allow splicing power plants even when the planned node has `drain <= 0` (e.g.
     // walls/pillboxes) if the house is already in low power or a dynamic AI fell below
     // its power safety margin, while never interrupting another power plant or ConYard.
-    let offline_mode = crate::sim::cheats::trainer_available(session, debug_tools, houses);
+    let offline_mode = crate::sim::cheats::trainer_offline_strict(session, debug_tools, houses);
     let filter_plant = is_dynamic || offline_mode;
     let skip_zero_drain = drain <= 0 && !(offline_mode && already_low) && !(is_dynamic && short);
     if !short
@@ -3437,7 +3437,7 @@ fn ares_power_plant(
     let is_dynamic = crate::sim::cheats::trainer_is_dynamic_ai_house(debug_tools, owner);
     let player_rules = house.commander_uses_player_rules(session.rule_policy());
     let offline_guard =
-        crate::sim::cheats::trainer_available(session, debug_tools, houses) || is_dynamic;
+        crate::sim::cheats::trainer_offline_strict(session, debug_tools, houses) || is_dynamic;
     let dyn_preset = crate::sim::ai_base_defense::dynamic_ai_preset_for_rules(
         debug_tools,
         houses,

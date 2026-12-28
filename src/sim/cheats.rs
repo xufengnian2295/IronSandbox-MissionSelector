@@ -1651,12 +1651,29 @@ impl Simulation {
     }
 }
 
-pub fn trainer_available(
+/// The original offline-trainer admission: a living local human house. The
+/// dynamic AI build rules use this, so a spectator seat never changes them.
+pub(crate) fn trainer_offline_strict(
     session: &ScenarioSession,
     debug_tools: &DebugTools,
     houses: &Houses,
 ) -> bool {
     trainer_write_owner(session, debug_tools, houses).is_ok()
+}
+
+pub fn trainer_available(
+    session: &ScenarioSession,
+    debug_tools: &DebugTools,
+    houses: &Houses,
+) -> bool {
+    trainer_offline_strict(session, debug_tools, houses)
+        // A spectator seat has no house of its own to write to, but the panel is
+        // the only way to reach the map's other houses in an offline match.
+        || (debug_tools.context == DebugSessionContext::Offline
+            && !session.execution_topology().is_lockstep()
+            && session
+                .current_house()
+                .is_some_and(|owner| session.is_observer_house(owner)))
 }
 
 pub fn trainer_unavailable_reason(

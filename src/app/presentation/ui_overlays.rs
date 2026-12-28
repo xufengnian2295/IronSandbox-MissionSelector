@@ -1237,6 +1237,9 @@ pub(crate) fn build_building_status_render_instances(
     let info_shift = health_templates::family(Mark::InfoLabel);
     let status_shift = health_templates::family(Mark::StatusLabel);
     let ares_form = rules.ares_form();
+    // A spectator plays no house of its own, so it answers for every owner: the
+    // same status rows an ally would see are shown on all retained buildings.
+    let local_is_observer = sim.session().is_observer_house(current_house_id);
     // `current_house_id` is the frame's local player, whom its records answer
     // for, and whose view decides the allies' labels' colour. The sweep is
     // BuildingClass::Array (every retained building, in stable-id order), not
@@ -1299,7 +1302,7 @@ pub(crate) fn build_building_status_render_instances(
                 entity,
                 object,
                 current_house_id,
-                allied,
+                allied || local_is_observer,
                 primary,
                 ares_form,
                 rules,
@@ -1436,6 +1439,14 @@ pub(crate) fn build_building_status_render_instances(
                 "Vehicle: {}",
                 building_factory_product_name(sim, rules, csf, entity),
             )),
+            BuildingStatusText::NavalProduction => Cow::Owned(format!(
+                "Ship: {}",
+                building_factory_product_name(sim, rules, csf, entity),
+            )),
+            BuildingStatusText::AircraftProduction => Cow::Owned(format!(
+                "Aircraft: {}",
+                building_factory_product_name(sim, rules, csf, entity),
+            )),
             // Teammate refinery credit and Ares' existing enemy Storage= arm
             // both read the owner's Available_Money (IHouse +0x18).
             BuildingStatusText::TeammateMoney | BuildingStatusText::Money => Cow::Owned(format_csf(
@@ -1554,9 +1565,18 @@ fn teammate_building_status_text(
                 Some(BuildingStatusText::InfantryProduction)
             }
             Some(crate::rules::object_type::FactoryType::UnitType)
-                if !object.naval && !object.is_base_defense =>
+                if !object.is_base_defense =>
             {
-                Some(BuildingStatusText::VehicleProduction)
+                if object.naval {
+                    Some(BuildingStatusText::NavalProduction)
+                } else {
+                    Some(BuildingStatusText::VehicleProduction)
+                }
+            }
+            Some(crate::rules::object_type::FactoryType::AircraftType)
+                if !object.is_base_defense =>
+            {
+                Some(BuildingStatusText::AircraftProduction)
             }
             _ => None,
         }
@@ -1625,6 +1645,10 @@ enum BuildingStatusText {
     Construction,
     InfantryProduction,
     VehicleProduction,
+    /// A ship the selected allied shipyard (naval `UnitType`) is building.
+    NavalProduction,
+    /// An aircraft the selected allied airfield (`AircraftType`) is building.
+    AircraftProduction,
     /// The owner's current available credits, shown for an allied refinery.
     TeammateMoney,
     /// Ares' money arm (TXT_MONEY_FORMAT_1).
@@ -4095,13 +4119,14 @@ mod tests {
 
         let rules = RuleSet::from_ini(&IniFile::from_str(
             "[General]\nRefineryTypes=GAREFN\n\
-             [BuildingTypes]\n0=GACNST\n1=GAREFN\n2=GAPILE\n3=GAWEAP\n4=GAYARD\n5=GAPOWR\n\
+             [BuildingTypes]\n0=GACNST\n1=GAREFN\n2=GAPILE\n3=GAWEAP\n4=GAYARD\n5=GAPOWR\n6=GAAIRC\n\
              [GACNST]\nStrength=1000\nConstructionYard=yes\nFactory=BuildingType\n\
              [GAREFN]\nStrength=1000\nRefinery=yes\n\
              [GAPILE]\nStrength=1000\nFactory=InfantryType\n\
              [GAWEAP]\nStrength=1000\nFactory=UnitType\n\
              [GAYARD]\nStrength=1000\nFactory=UnitType\nNaval=yes\n\
-             [GAPOWR]\nStrength=1000\nPower=1000\n",
+             [GAPOWR]\nStrength=1000\nPower=1000\n\
+             [GAAIRC]\nStrength=1000\nFactory=AircraftType\n",
         ))
         .expect("minimal teammate building rules");
 
@@ -4123,8 +4148,13 @@ mod tests {
         );
         assert_eq!(
             teammate_building_status_text(rules.object("GAYARD").unwrap(), &rules),
-            None,
-            "a naval yard is not the land War Factory",
+            Some(BuildingStatusText::NavalProduction),
+            "a naval yard reports the ship it is building",
+        );
+        assert_eq!(
+            teammate_building_status_text(rules.object("GAAIRC").unwrap(), &rules),
+            Some(BuildingStatusText::AircraftProduction),
+            "an allied airfield reports the aircraft it is building",
         );
         assert_eq!(
             teammate_building_status_text(rules.object("GAPOWR").unwrap(), &rules),

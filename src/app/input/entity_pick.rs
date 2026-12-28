@@ -463,11 +463,17 @@ pub fn hover_object_by_id(
     let is_structure = entity.category() == EntityCategory::Structure;
     // What_Action asks the actor's house, here the local player's
     // (HouseClass::Is_Ally_ByObject4F9A90 at 7003C4).
-    let is_friendly = crate::map::houses::is_allied_with(
-        sim.house_alliances().as_map(),
-        local_owner,
-        sim.interner().resolve(entity.owner()),
-    );
+    // A spectator seat answers for every house: all owners read as friendly so
+    // the existing ally-side status rows stay available on any building.
+    let is_friendly = sim
+        .session()
+        .current_house()
+        .is_some_and(|house| sim.session().is_observer_house(house))
+        || crate::map::houses::is_allied_with(
+            sim.house_alliances().as_map(),
+            local_owner,
+            sim.interner().resolve(entity.owner()),
+        );
     let kind = match (is_friendly, is_structure) {
         (true, true) => HoverTargetKind::FriendlyStructure,
         (true, false) => HoverTargetKind::FriendlyUnit,
