@@ -1294,7 +1294,17 @@ pub(crate) fn build_building_status_render_instances(
         let label = (status_shift.is_some()
             && entity.selection.is_selected()
             && body_opportunities.contains(&entity.stable_id()))
-        .then(|| building_status_text(entity, object, allied, primary, ares_form))
+        .then(|| {
+            building_status_text(
+                entity,
+                object,
+                current_house_id,
+                allied,
+                primary,
+                ares_form,
+                rules,
+            )
+        })
         .flatten();
         if label.is_none() && lines.is_empty() && info_lines.is_empty() {
             continue;
@@ -1414,10 +1424,21 @@ pub(crate) fn build_building_status_render_instances(
                     ],
                 ))
             }
-            // Fake and Money arise only when `ares_form` holds (above).
-            BuildingStatusText::Fake => csf.text("TXT_FAKE"),
-            // Ares 10015F10: the owner's Available_Money (IHouse +0x18).
-            BuildingStatusText::Money => Cow::Owned(format_csf(
+            BuildingStatusText::Construction => Cow::Owned(format!(
+                "Building: {}",
+                building_factory_product_name(sim, rules, csf, entity),
+            )),
+            BuildingStatusText::InfantryProduction => Cow::Owned(format!(
+                "Infantry: {}",
+                building_factory_product_name(sim, rules, csf, entity),
+            )),
+            BuildingStatusText::VehicleProduction => Cow::Owned(format!(
+                "Vehicle: {}",
+                building_factory_product_name(sim, rules, csf, entity),
+            )),
+            // Teammate refinery credit and Ares' existing enemy Storage= arm
+            // both read the owner's Available_Money (IHouse +0x18).
+            BuildingStatusText::TeammateMoney | BuildingStatusText::Money => Cow::Owned(format_csf(
                 &csf.text("TXT_MONEY_FORMAT_1"),
                 &[CsfArg::Int(i64::from(
                     sim.houses()
@@ -1425,6 +1446,8 @@ pub(crate) fn build_building_status_render_instances(
                         .map_or(0, |house| house.economy().available_money()),
                 ))],
             )),
+            // Fake remains Ares-only, as above.
+            BuildingStatusText::Fake => csf.text("TXT_FAKE"),
         };
         let measure = font.compute_text_rect(
             &text,
@@ -1491,13 +1514,88 @@ fn rect_overlaps(a: [i32; 4], b: [i32; 4]) -> bool {
 /// These follow `ares_form`, as the spy bit and `Fake=` do.
 /// RESIDUAL: Ares' observer arms are not ported; an observer sees
 /// what the house it watches sees.
+/// The active product held by this exact AI building's factory.
+/// A missing or idle factory remains explicit rather than borrowing another
+/// factory's product from the same House.
+fn building_factory_product_name(
+    sim: &crate::sim::world::Simulation,
+    rules: &RuleSet,
+    csf: &crate::assets::csf_file::CsfFile,
+    entity: &ObjectRecord,
+) -> String {
+    let Some(factory) = sim
+        .production()
+        .factories()
+        .building_factory(entity.stable_id())
+        .filter(|factory| factory.owner() == entity.owner())
+    else {
+        return "Idle".to_owned();
+    };
+    let Some(product) = factory.object() else {
+        return "Idle".to_owned();
+    };
+    let type_name = sim.interner().resolve(product.type_id);
+    let product_type = rules.object(type_name);
+    let localized = crate::assets::csf_file::type_ui_name(
+        product_type.and_then(|object| object.ui_name.as_deref()),
+        Some(csf),
+    );
+    if !localized.is_empty() {
+        localized
+    } else {
+        product_type
+            .and_then(|object| object.name.clone())
+            .unwrap_or_else(|| type_name.to_owned())
+    }
+}
+
+/// Teammate-only status classes, derived from the selected structure's rules.
+/// Construction yards and refineries are handled before generic factory types.
+fn teammate_building_status_text(
+    object: &crate::rules::object_type::ObjectType,
+    rules: &RuleSet,
+) -> Option<BuildingStatusText> {
+    if object.construction_yard {
+        Some(BuildingStatusText::Construction)
+    } else if crate::sim::commander_bridge::is_refinery(rules, object) {
+        Some(BuildingStatusText::TeammateMoney)
+    } else {
+        match object.factory_type() {
+            Some(crate::rules::object_type::FactoryType::InfantryType)
+                if !object.is_base_defense =>
+            {
+                Some(BuildingStatusText::InfantryProduction)
+            }
+            Some(crate::rules::object_type::FactoryType::UnitType)
+                if !object.naval && !object.is_base_defense =>
+            {
+                Some(BuildingStatusText::VehicleProduction)
+            }
+            _ => None,
+        }
+    }
+}
+
+/// Which of DrawExtraInfo's texts a selected building shows, None for none.
+/// Teammate production and refinery money are presented only for allied houses
+/// other than the local player. Power remains on the original status path.
 fn building_status_text(
     entity: &ObjectRecord,
     object: &crate::rules::object_type::ObjectType,
+    current_house_id: crate::sim::intern::InternedId,
     allied: bool,
     primary: bool,
     ares_form: bool,
+    rules: &RuleSet,
 ) -> Option<BuildingStatusText> {
+    if allied && entity.owner() != current_house_id {
+        if ares_form && object.ares_fake() {
+            return Some(BuildingStatusText::Fake);
+        }
+        if let Some(status) = teammate_building_status_text(object, rules) {
+            return Some(status);
+        }
+    }
     if !ares_form {
         return match (allied, primary, object.power > 0) {
             (false, _, _) | (true, false, false) => None,
@@ -1527,9 +1625,14 @@ fn building_status_text(
 enum BuildingStatusText {
     Primary,
     Power,
-    /// Ares' money arm (`TXT_MONEY_FORMAT_1`).
+    Construction,
+    InfantryProduction,
+    VehicleProduction,
+    /// The owner's current available credits, shown for an allied refinery.
+    TeammateMoney,
+    /// Ares' money arm (TXT_MONEY_FORMAT_1).
     Money,
-    /// Ares' `Fake=` arm (`TXT_FAKE`).
+    /// Ares' Fake= arm (TXT_FAKE).
     Fake,
 }
 
@@ -3988,6 +4091,51 @@ mod mind_control_pip_tests;
 
 #[cfg(all(test, tests_app_presentation))]
 mod tests {
+    #[test]
+    fn teammate_building_status_uses_construction_refinery_and_factory_roles() {
+        use super::{BuildingStatusText, teammate_building_status_text};
+        use crate::rules::{ini_parser::IniFile, ruleset::RuleSet};
+
+        let rules = RuleSet::from_ini(&IniFile::from_str(
+            "[General]\nRefineryTypes=GAREFN\n\
+             [BuildingTypes]\n0=GACNST\n1=GAREFN\n2=GAPILE\n3=GAWEAP\n4=GAYARD\n5=GAPOWR\n\
+             [GACNST]\nStrength=1000\nConstructionYard=yes\nFactory=BuildingType\n\
+             [GAREFN]\nStrength=1000\nRefinery=yes\n\
+             [GAPILE]\nStrength=1000\nFactory=InfantryType\n\
+             [GAWEAP]\nStrength=1000\nFactory=UnitType\n\
+             [GAYARD]\nStrength=1000\nFactory=UnitType\nNaval=yes\n\
+             [GAPOWR]\nStrength=1000\nPower=1000\n",
+        ))
+        .expect("minimal teammate building rules");
+
+        assert_eq!(
+            teammate_building_status_text(rules.object("GACNST").unwrap(), &rules),
+            Some(BuildingStatusText::Construction),
+        );
+        assert_eq!(
+            teammate_building_status_text(rules.object("GAREFN").unwrap(), &rules),
+            Some(BuildingStatusText::TeammateMoney),
+        );
+        assert_eq!(
+            teammate_building_status_text(rules.object("GAPILE").unwrap(), &rules),
+            Some(BuildingStatusText::InfantryProduction),
+        );
+        assert_eq!(
+            teammate_building_status_text(rules.object("GAWEAP").unwrap(), &rules),
+            Some(BuildingStatusText::VehicleProduction),
+        );
+        assert_eq!(
+            teammate_building_status_text(rules.object("GAYARD").unwrap(), &rules),
+            None,
+            "a naval yard is not the land War Factory",
+        );
+        assert_eq!(
+            teammate_building_status_text(rules.object("GAPOWR").unwrap(), &rules),
+            None,
+            "power plants keep their existing power-status behavior",
+        );
+    }
+
     /// Phobos `TechnoExt::DrawSelfHealPips`: the frame pair is per class, an
     /// Aircraft's Infantry arm uses the Units pair's X frame, and a building
     /// adds half its foundation cell size and its Art height.
