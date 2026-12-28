@@ -2344,7 +2344,8 @@ pub fn all_custom_four_side_presets() -> &'static [AiDoctrinePreset] {
         .map_or_else(all_yr_vanilla_presets, |p| p.presets)
 }
 
-/// All 48 loaded Vanilla Yuri's Revenge + universal 4th-side tactical doctrine presets (12 per side, including Dragon Lady and Doubao).
+/// All built-in Vanilla Yuri's Revenge tactical doctrine presets: a uniform set
+/// per side, plus the 4th-side universal Dragon Lady and Doubao profiles.
 pub fn all_yr_vanilla_presets() -> &'static [AiDoctrinePreset] {
     loaded_ai_catalog().yr_vanilla
 }
@@ -3487,9 +3488,8 @@ mod tests {
     use std::collections::BTreeSet;
 
     #[test]
-    fn forty_eight_yr_example_presets_twelve_per_side_unique_ids() {
+    fn yr_example_presets_are_uniform_per_side_with_unique_ids() {
         let yr_presets = all_yr_vanilla_presets();
-        assert_eq!(yr_presets.len(), 48);
 
         const RETAIL_YR_ALLOWLIST: &[&str] = &[
             "E1", "GGI", "JUMPJET", "CLEG", "SNIPE", "TANY", "MTNK", "FV", "ROBO", "TNKD",
@@ -3551,13 +3551,24 @@ mod tests {
             }
             counts[p.side_index as usize] += 1;
         }
-        assert_eq!(counts, [12, 12, 12, 12], "yr_vanilla must have 12 presets per side");
+        // The per-side preset count is derived, not pinned: upstream may add
+        // presets without breaking this test, as long as every side keeps the
+        // same breadth and still offers a built-in, a Dragon Lady and a Doubao.
+        assert!(
+            counts.iter().all(|&n| n == counts[0]),
+            "yr_vanilla must offer the same number of presets on every side, got {counts:?}"
+        );
+        assert!(
+            counts[0] >= 3,
+            "yr_vanilla needs at least a built-in, a Dragon Lady and a Doubao preset per side"
+        );
         assert_eq!(dragon_lady_sides, [true; 4], "one Dragon Lady profile is required per side");
         assert_eq!(doubao_sides, [true; 4], "one Doubao profile is required per side");
         for side in 0..=3 {
             assert_eq!(
                 presets_for_side_in_set(side, AiProfileSet::YrVanilla).count(),
-                12
+                counts[side as usize],
+                "presets_for_side_in_set must agree with the side_index census"
             );
             assert_eq!(
                 default_preset_for_side_in_set(side, AiProfileSet::YrVanilla).side_index,

@@ -7205,9 +7205,10 @@ RechargeTime=1
             state.pointer_button(soviet_btn.x + 4.0, soviet_btn.y + 4.0, MouseButton::Left, false);
         assert_eq!(act, Some(CheatPanelAction::AiSelectSide(1)));
 
-        let doc9 = l.ai_doctrine_btns[9];
-        state.pointer_button(doc9.x + 4.0, doc9.y + 4.0, MouseButton::Left, true);
-        let (_, act) = state.pointer_button(doc9.x + 4.0, doc9.y + 4.0, MouseButton::Left, false);
+        let doc_last = l.ai_doctrine_btns[8];
+        state.pointer_button(doc_last.x + 4.0, doc_last.y + 4.0, MouseButton::Left, true);
+        let (_, act) =
+            state.pointer_button(doc_last.x + 4.0, doc_last.y + 4.0, MouseButton::Left, false);
         assert!(matches!(act, Some(CheatPanelAction::AiSelectDoctrine(_))));
 
         let bug_mode = l.ai_build_mode_btns[1].1;
