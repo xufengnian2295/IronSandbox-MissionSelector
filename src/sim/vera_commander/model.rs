@@ -1900,11 +1900,13 @@ mod spawner_child_classification_tests {
         let custom = interner.intern("TARGET_CUSTOM");
         let light = interner.intern("TARGET_LIGHT");
         let buggy = interner.intern("TARGET_BGGY");
+        let building = interner.intern("TARGET_BUILDING");
         let profiles = Profiles::new(&interner, &rules);
 
         let gun = profiles.get(attacker).unwrap();
         assert_eq!(gun.rate_vs(profiles.get(custom).unwrap()), 0);
         assert_eq!(gun.rate_vs(profiles.get(buggy).unwrap()), 0);
+        assert!(gun.rate_vs(profiles.get(building).unwrap()) > 0);
         assert!(gun.rate_vs_buildings() > 0);
         assert!(
             gun.rate_vs(profiles.get(light).unwrap()) > 0,
