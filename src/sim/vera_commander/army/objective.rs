@@ -86,14 +86,14 @@ pub(super) fn damage_in_reach(
     }
     let rate = profile.rate_vs(target);
     let ranged = if !target.flies && (target.kind.building() || target.immune_psionics) {
-        rate.min(i64::from(profile.vs_plain[target.armor]))
+        rate.min(i64::from(profile.vs_plain[target.armor.index()]))
     } else if !target.flies {
-        rate.min(i64::from(profile.vs_ground[target.armor]))
+        rate.min(i64::from(profile.vs_ground[target.armor.index()]))
     } else {
         rate
     };
     let ranged = if unit.deployed && (profile.deploys || profile.simple_deployer) && !target.flies {
-        ranged.min(i64::from(profile.deployed_vs[target.armor]))
+        ranged.min(i64::from(profile.deployed_vs[target.armor.index()]))
     } else {
         ranged
     };
