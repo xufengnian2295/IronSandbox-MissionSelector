@@ -1870,18 +1870,19 @@ mod spawner_child_classification_tests {
     fn commander_profiles_use_custom_ares_armor_interactions() {
         let _ares = crate::rules::ares_switch::read_ares_way(true);
         let processed = crate::rules::native_processing::RulesLayerStack::new(IniFile::from_str(
-            "[ArmorTypes]\nf_medium=medium\nsteel_b=steel\n\
+            "[ArmorTypes]\nf_medium=medium\nbggy=light\nsteel_b=steel\n\
              [Countries]\n0=Americans\n[Sides]\nGDI=Americans\n\
              [Americans]\nSide=GDI\n\
              [Warheads]\n0=WH\n[Projectiles]\n0=P\n\
-             [WH]\nVerses=100%,100%,100%,100%,100%,100%,0%,0%,0%,100%,100%\nVersus.f_medium=0%\nVersus.steel_b=100%\n\
+             [WH]\nVerses=100%,100%,100%,100%,100%,100%,0%,0%,0%,100%,100%\nVersus.f_medium=0%\nVersus.bggy=0%\nVersus.steel_b=100%\n\
              [P]\nInviso=yes\nAG=yes\nAA=yes\n\
              [WPN]\nDamage=100\nROF=10\nRange=6\nProjectile=P\nWarhead=WH\n\
-             [VehicleTypes]\n0=ATTACKER\n1=TARGET_CUSTOM\n2=TARGET_LIGHT\n\
+             [VehicleTypes]\n0=ATTACKER\n1=TARGET_CUSTOM\n2=TARGET_LIGHT\n3=TARGET_BGGY\n\
              [BuildingTypes]\n0=TARGET_BUILDING\n\
              [ATTACKER]\nPrimary=WPN\nStrength=100\nCost=100\nArmor=light\n\
              [TARGET_CUSTOM]\nStrength=100\nArmor=f_medium\n\
              [TARGET_LIGHT]\nStrength=100\nArmor=light\n\
+             [TARGET_BGGY]\nStrength=225\nArmor=bggy\n\
              [TARGET_BUILDING]\nStrength=1000\nArmor=steel_b\n",
         ))
         .process()
@@ -1889,17 +1890,21 @@ mod spawner_child_classification_tests {
         let rules = RuleSet::from_processed_rules(&processed).unwrap();
         let custom_armor = rules.object("TARGET_CUSTOM").unwrap().armor_id();
         let custom_building_armor = rules.object("TARGET_BUILDING").unwrap().armor_id();
-        assert_eq!(rules.armor_count(), 13);
+        let bomb_buggy_armor = rules.object("TARGET_BGGY").unwrap().armor_id();
+        assert_eq!(rules.armor_count(), 14);
         assert_eq!(rules.armor_base_index(custom_armor), 4);
         assert_eq!(rules.armor_base_index(custom_building_armor), 7);
+        assert_eq!(rules.armor_base_index(bomb_buggy_armor), 3);
         let mut interner = StringInterner::new();
         let attacker = interner.intern("ATTACKER");
         let custom = interner.intern("TARGET_CUSTOM");
         let light = interner.intern("TARGET_LIGHT");
+        let buggy = interner.intern("TARGET_BGGY");
         let profiles = Profiles::new(&interner, &rules);
 
         let gun = profiles.get(attacker).unwrap();
         assert_eq!(gun.rate_vs(profiles.get(custom).unwrap()), 0);
+        assert_eq!(gun.rate_vs(profiles.get(buggy).unwrap()), 0);
         assert!(gun.rate_vs_buildings() > 0);
         assert!(
             gun.rate_vs(profiles.get(light).unwrap()) > 0,
