@@ -129,7 +129,7 @@ impl RuleSet {
     }
 
     /// Number of bound armor identities the VERA combat model must weigh.
-    pub(crate) fn armor_count(&self) -> usize {
+    pub fn armor_count(&self) -> usize {
         self.ares_armors
             .as_ref()
             .map_or(crate::rules::armor::RETAIL_ARMOR_NAMES.len(), |catalog| catalog.len())
@@ -137,7 +137,7 @@ impl RuleSet {
 
     /// Retail inheritance class for broad VERA combat traits; exact damage
     /// still uses the original bound armor ID and its custom Ares verses.
-    pub(crate) fn armor_base_index(&self, armor: crate::rules::armor::ArmorId) -> usize {
+    pub fn armor_base_index(&self, armor: crate::rules::armor::ArmorId) -> usize {
         self.ares_armors.as_ref().map_or(armor.index(), |catalog| {
             catalog.retail_default_index(armor)
         })
