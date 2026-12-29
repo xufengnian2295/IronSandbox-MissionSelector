@@ -17,9 +17,6 @@ use crate::rules::object_type::{FactoryType, ObjectCategory, ObjectType};
 use crate::rules::ruleset::RuleSet;
 use crate::sim::intern::{InternedId, StringInterner};
 
-/// The retail armor classes.
-pub(crate) const ARMORS: usize = 11;
-
 /// Generic tactical role of an airborne or aircraft unit, inferred purely from
 /// rules, weapon, projectile, warhead, and locomotor attributes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -211,8 +208,8 @@ pub(crate) struct Profile {
     /// Non-airport-bound flying `JumpJet` or `SpeedType::Hover` platform eligible
     /// for `< 35%` HP preservation retreat and SEAD vanguard operations.
     pub hover_airborne: bool,
-    /// Bitmask of target armors (`0..ARMORS`) affected (`verses > 0%`) by this
-    /// unit's enemy-affecting debuff / EMP / freeze warheads.
+    /// Bound target armor IDs affected (`verses > 0%`) by this unit's
+    /// enemy-affecting debuff / EMP / freeze warheads.
     pub debuff_armors: Vec<bool>,
 }
 
@@ -331,9 +328,8 @@ fn reach_of(weapon: &crate::rules::weapon_type::WeaponType, rules: &RuleSet) -> 
         .map_or((false, true), |projectile| (projectile.aa, projectile.ag))
 }
 
-/// Read `warhead`'s multiplier against retail armor slot `armor` (`0..ARMORS`),
-/// honoring both Ares retained `ares_verses` (`WarheadType::interaction`) and stock
-/// `verses_f64`.
+/// Read `warhead`'s multiplier against the exact bound armor identity, including
+/// Ares custom `ArmorTypes` and `Versus.<armor>` entries.
 #[inline]
 fn warhead_verse_at(warhead: &crate::rules::warhead_type::WarheadType, armor: ArmorId) -> f64 {
     f64::from_bits(warhead.interaction(armor).multiplier().bits())
@@ -733,7 +729,9 @@ impl Profile {
                         primary_max_damage = primary_max_damage.max(sub_wpn.damage.max(0));
                         primary_max_verses = primary_max_verses.max(sub_max_v);
                     }
-                    if (6..=8).any(|armor| warhead_verse_at(warhead, ArmorId::from_index(armor)) > 0.001) {
+                    if (6..=8).any(|armor| {
+                        warhead_verse_at(warhead, ArmorId::from_index(armor)) > 0.001
+                    }) {
                         primary_struct_verses_zero = false;
                     }
                     primary_has_debuff |= has_debuff;
@@ -795,7 +793,9 @@ impl Profile {
                 // dog, whose bite hurts infantry only.
                 profile.parasite |= parasite
                     && rate > 0
-                    && (3..=5).any(|armor| warhead_verse_at(warhead, ArmorId::from_index(armor)) > 0.0);
+                    && (3..=5).any(|armor| {
+                        warhead_verse_at(warhead, ArmorId::from_index(armor)) > 0.0
+                    });
                 // Splash hits the units around the one it aims at as well,
                 // falling off to `PercentAtMax=` at its edge; read in hundredths,
                 // so the weighing stays integer math.
