@@ -1534,24 +1534,53 @@ fn building_factory_product_name(
     }
     // A computer house keeps its next unit in `HouseAiUnitChoices` and only
     // holds it in a factory once that unit starts, so a factory of its own can
-    // answer with no held object while it is still producing.
-    if let Some(kind) = ai_unit_choice_kind(object_type)
-        && let Some(house) = sim.houses().get(&entity.owner())
+    // answer with no held object while it is still producing. A construction
+    // yard keeps its next structure on the AI building queue's head instead.
+    if let Some(house) = sim.houses().get(&entity.owner())
+        && let Some(chosen) = ai_chosen_product(
+            rules,
+            object_type,
+            house.ai_unit_choices(),
+            house.ai_production().building_choice(),
+            crate::sim::ai_unit_choice::split_naval_unit_choice(
+                rules,
+                sim.debug_tools(),
+                entity.owner(),
+            ),
+        )
     {
-        let index = house.ai_unit_choices().get(kind);
-        if index >= 0
-            && let Some(chosen) = rules.type_array_at(kind.category(), index)
-        {
-            return object_type_display_name(csf, chosen);
-        }
+        return object_type_display_name(csf, chosen);
     }
     "Idle".to_owned()
 }
 
+/// The AI type this building would start next, from the house's own choice
+/// slots: a construction yard answers its `building_choice`, a factory its
+/// unit choice slot.
+fn ai_chosen_product<'a>(
+    rules: &'a RuleSet,
+    object_type: &crate::rules::object_type::ObjectType,
+    choices: &crate::sim::ai_unit_choice::HouseAiUnitChoices,
+    building_choice: i32,
+    naval_split: bool,
+) -> Option<&'a crate::rules::object_type::ObjectType> {
+    if object_type.construction_yard
+        || object_type.factory_type()
+            == Some(crate::rules::object_type::FactoryType::BuildingType)
+    {
+        return rules.building_type_at(building_choice);
+    }
+    let kind = ai_unit_choice_kind(object_type, naval_split)?;
+    rules.type_array_at(kind.category(), choices.get(kind))
+}
+
 /// The [`UnitChoiceKind`](crate::sim::ai_unit_choice::UnitChoiceKind) a factory
-/// building fills; none for the rest, matching the status classes above.
+/// building fills; none for the rest, matching the status classes above. A
+/// naval yard fills a slot of its own only where the house splits the vehicle
+/// choice (`split_naval_unit_choice`), and the shared one otherwise.
 fn ai_unit_choice_kind(
     object_type: &crate::rules::object_type::ObjectType,
+    naval_split: bool,
 ) -> Option<crate::sim::ai_unit_choice::UnitChoiceKind> {
     use crate::rules::object_type::FactoryType;
     use crate::sim::ai_unit_choice::UnitChoiceKind;
@@ -1559,11 +1588,13 @@ fn ai_unit_choice_kind(
         FactoryType::InfantryType if !object_type.is_base_defense => {
             Some(UnitChoiceKind::Infantry)
         }
-        FactoryType::UnitType if !object_type.is_base_defense => Some(if object_type.naval {
-            UnitChoiceKind::NavalUnit
-        } else {
-            UnitChoiceKind::Unit
-        }),
+        FactoryType::UnitType if !object_type.is_base_defense => {
+            Some(if object_type.naval && naval_split {
+                UnitChoiceKind::NavalUnit
+            } else {
+                UnitChoiceKind::Unit
+            })
+        }
         FactoryType::AircraftType if !object_type.is_base_defense => {
             Some(UnitChoiceKind::Aircraft)
         }
@@ -4164,6 +4195,10 @@ fn status_entity_visible_plain(
 #[cfg(all(test, tests_app_presentation))]
 #[path = "mind_control_pip_tests.rs"]
 mod mind_control_pip_tests;
+
+#[cfg(all(test, tests_app_presentation))]
+#[path = "building_product_name_tests.rs"]
+mod building_product_name_tests;
 
 #[cfg(all(test, tests_app_presentation))]
 mod tests {

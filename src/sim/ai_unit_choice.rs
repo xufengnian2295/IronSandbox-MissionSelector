@@ -105,7 +105,8 @@ impl UnitChoiceKind {
 /// [`UnitChoiceKind::Unit`]. Stock NPatch rules enable this for every house; dynamically
 /// spawned sandbox AIs also enable it under Ares/YR rules so War Factories and Shipyards
 /// pick and produce land vehicles and ships in parallel without starving each other.
-pub(crate) fn split_naval_unit_choice(
+/// The status line names the slot a shipyard reads, so this stays the one answer.
+pub fn split_naval_unit_choice(
     rules: &RuleSet,
     debug_tools: &DebugTools,
     owner: InternedId,
@@ -185,6 +186,13 @@ impl HouseAiUnitChoices {
     /// `AI_Manage_Build_Queue`'s harvester choice (`0x004FE113`).
     pub(crate) fn set(&mut self, kind: UnitChoiceKind, index: i32) {
         *self.slot_mut(kind) = index;
+    }
+
+    /// [`Self::set`] for the client crates' tests, which cannot reach it.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn with_choice(mut self, kind: UnitChoiceKind, index: i32) -> Self {
+        *self.slot_mut(kind) = index;
+        self
     }
 }
 
