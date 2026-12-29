@@ -729,8 +729,10 @@ impl Profile {
                         primary_max_damage = primary_max_damage.max(sub_wpn.damage.max(0));
                         primary_max_verses = primary_max_verses.max(sub_max_v);
                     }
-                    if (6..=8).any(|armor| {
-                        warhead_verse_at(warhead, ArmorId::from_index(armor)) > 0.001
+                    if (0..armor_count).any(|armor| {
+                        let armor_id = ArmorId::from_index(armor);
+                        (6..=8).contains(&rules.armor_base_index(armor_id))
+                            && warhead_verse_at(warhead, armor_id) > 0.001
                     }) {
                         primary_struct_verses_zero = false;
                     }
@@ -793,8 +795,10 @@ impl Profile {
                 // dog, whose bite hurts infantry only.
                 profile.parasite |= parasite
                     && rate > 0
-                    && (3..=5).any(|armor| {
-                        warhead_verse_at(warhead, ArmorId::from_index(armor)) > 0.0
+                    && (0..armor_count).any(|armor| {
+                        let armor_id = ArmorId::from_index(armor);
+                        (3..=5).contains(&rules.armor_base_index(armor_id))
+                            && warhead_verse_at(warhead, armor_id) > 0.0
                     });
                 // Splash hits the units around the one it aims at as well,
                 // falling off to `PercentAtMax=` at its edge; read in hundredths,
@@ -844,12 +848,13 @@ impl Profile {
                     let percent = (verses * 100.0).round() as i64;
                     let value = (rate * percent / 100).max(0);
                     // The infantry armors, then the vehicles'.
-                    let splash = match armor {
+                    let base_armor = rules.armor_base_index(ArmorId::from_index(armor));
+                    let splash = match base_armor {
                         0..=2 => splash_infantry,
                         3..=5 => splash_vehicle,
                         _ => 100,
                     };
-                    let latched = if parasite && (3..=5).contains(&armor) {
+                    let latched = if parasite && (3..=5).contains(&base_armor) {
                         PARASITE_PERCENT
                     } else {
                         100
