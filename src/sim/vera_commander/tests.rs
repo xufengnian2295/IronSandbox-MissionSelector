@@ -942,7 +942,7 @@ fn an_engineer_makes_an_ifv_mend_vehicles() {
     let tank = profiles.get(id("HTNK")).unwrap();
     let gi = profiles.get(id("E1")).unwrap();
     assert_eq!(kit.repair[tank.armor.index()], 50 * 1000 / 80);
-    assert_eq!(kit.repair[gi.armor], 0);
+    assert_eq!(kit.repair[gi.armor.index()], 0);
     assert_eq!(kit.repair_range, 1);
     assert!(!kit.hits_ground() && !kit.hits_air());
     assert_eq!(kit.kind, model::Kind::Vehicle);
