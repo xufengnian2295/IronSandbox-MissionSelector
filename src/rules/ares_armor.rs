@@ -126,6 +126,22 @@ impl ArmorCatalog {
         armor.index() < self.armors.len()
     }
 
+    /// Follow Ares `ArmorTypes` inheritance to the retail class used for broad
+    /// combat traits such as infantry/vehicle splash scaling.
+    pub(crate) fn retail_default_index(&self, armor: ArmorId) -> usize {
+        let mut index = armor.index();
+        for _ in 0..self.armors.len() {
+            let Some(next) = self.armors.get(index).and_then(|entry| entry.default_index) else {
+                break;
+            };
+            if next.index() == index {
+                break;
+            }
+            index = next.index();
+        }
+        index
+    }
+
     pub(crate) fn valid_saved_state(&self) -> bool {
         self.armors.len() >= RETAIL_ARMOR_NAMES.len()
             && self.armors[..RETAIL_ARMOR_NAMES.len()]
