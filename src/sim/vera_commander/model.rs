@@ -873,7 +873,7 @@ impl Profile {
                             profile.vs_plain[armor] = profile.vs_plain[armor].max(ground);
                         }
                         let single_load_dmg = (load * percent / 100).max(0) * splash / 100;
-                        if (6..=8).contains(&armor) {
+                        if (6..=8).contains(&base_armor) {
                             max_struct_sortie_load = max_struct_sortie_load.max(single_load_dmg);
                         }
                         if profile.airport_bound {
@@ -1068,7 +1068,9 @@ impl Profile {
             .iter()
             .enumerate()
             .filter_map(|(index, &rate)| {
-                (6..=8).contains(&self.armor_base_indices[index]).then_some(i64::from(rate))
+                (6..=8)
+                    .contains(&self.armor_base_indices[index])
+                    .then_some(i64::from(rate))
             })
             .max()
             .unwrap_or(0)
