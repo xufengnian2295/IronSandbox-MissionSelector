@@ -1870,7 +1870,7 @@ mod spawner_child_classification_tests {
     fn commander_profiles_use_custom_ares_armor_interactions() {
         let _ares = crate::rules::ares_switch::read_ares_way(true);
         let processed = crate::rules::native_processing::RulesLayerStack::new(IniFile::from_str(
-            "[ArmorTypes]\nf_medium=medium\nbggy=light\nsteel_b=steel\n\
+            "[ArmorTypes]\nf_medium=medium\nbggy=light\nsteel_b=steel\nsteel_c=steel_b\n\
              [Countries]\n0=Americans\n[Sides]\nGDI=Americans\n\
              [Americans]\nSide=GDI\n\
              [Warheads]\n0=WH\n[Projectiles]\n0=P\n\
@@ -1883,7 +1883,7 @@ mod spawner_child_classification_tests {
              [TARGET_CUSTOM]\nStrength=100\nArmor=f_medium\n\
              [TARGET_LIGHT]\nStrength=100\nArmor=light\n\
              [TARGET_BGGY]\nStrength=225\nArmor=bggy\n\
-             [TARGET_BUILDING]\nStrength=1000\nArmor=steel_b\n",
+             [TARGET_BUILDING]\nStrength=1000\nArmor=steel_c\n",
         ))
         .process()
         .unwrap();
@@ -1891,7 +1891,7 @@ mod spawner_child_classification_tests {
         let custom_armor = rules.object("TARGET_CUSTOM").unwrap().armor_id();
         let custom_building_armor = rules.object("TARGET_BUILDING").unwrap().armor_id();
         let bomb_buggy_armor = rules.object("TARGET_BGGY").unwrap().armor_id();
-        assert_eq!(rules.armor_count(), 14);
+        assert_eq!(rules.armor_count(), 15);
         assert_eq!(rules.armor_base_index(custom_armor), 4);
         assert_eq!(rules.armor_base_index(custom_building_armor), 7);
         assert_eq!(rules.armor_base_index(bomb_buggy_armor), 3);
