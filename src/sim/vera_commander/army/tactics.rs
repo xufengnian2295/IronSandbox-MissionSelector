@@ -1339,7 +1339,7 @@ pub(crate) fn repair_need(
         };
         if profile.repairs() {
             have += 1;
-        } else if unit.kind == Kind::Vehicle && kit.repair[profile.armor] > 0 {
+        } else if unit.kind == Kind::Vehicle && kit.repair[profile.armor.index()] > 0 {
             value += i64::from(profile.cost);
         }
     }
@@ -1789,7 +1789,7 @@ pub(super) fn repair_vehicles(
             .filter_map(|unit| {
                 let profile = profiles.get(unit.type_id)?;
                 let missing = i64::from(profile.hp - unit.hp.clamp(0, profile.hp));
-                (kit.repair[profile.armor] > 0
+                (kit.repair[profile.armor.index()] > 0
                     && i64::from(unit.hp) * 100 < i64::from(profile.hp) * REPAIR_BELOW
                     && safe(unit.cell))
                 .then(|| {
