@@ -80,6 +80,8 @@ pub(crate) struct Profile {
     pub cost: i32,
     pub hp: i32,
     pub armor: ArmorId,
+    /// Each bound armor ID's retail inheritance class, for broad tactical roles.
+    pub armor_base_indices: Vec<usize>,
     /// Sight, in cells.
     pub sight: i32,
     pub speed: i32,
@@ -469,6 +471,9 @@ impl Profile {
             cost: object.cost.max(0),
             hp: object.strength.max(1),
             armor: object.armor_id(),
+            armor_base_indices: (0..armor_count)
+                .map(|index| rules.armor_base_index(ArmorId::from_index(index)))
+                .collect(),
             sight: object
                 .sight
                 .clamp(0, i32::from(crate::sim::vision::MAX_SIGHT_RANGE)),
@@ -731,7 +736,7 @@ impl Profile {
                     }
                     if (0..armor_count).any(|armor| {
                         let armor_id = ArmorId::from_index(armor);
-                        (6..=8).contains(&rules.armor_base_index(armor_id))
+                        (6..=8).contains(&profile.armor_base_indices[armor])
                             && warhead_verse_at(warhead, armor_id) > 0.001
                     }) {
                         primary_struct_verses_zero = false;
@@ -797,7 +802,7 @@ impl Profile {
                     && rate > 0
                     && (0..armor_count).any(|armor| {
                         let armor_id = ArmorId::from_index(armor);
-                        (3..=5).contains(&rules.armor_base_index(armor_id))
+                        (3..=5).contains(&profile.armor_base_indices[armor])
                             && warhead_verse_at(warhead, armor_id) > 0.0
                     });
                 // Splash hits the units around the one it aims at as well,
@@ -848,7 +853,7 @@ impl Profile {
                     let percent = (verses * 100.0).round() as i64;
                     let value = (rate * percent / 100).max(0);
                     // The infantry armors, then the vehicles'.
-                    let base_armor = rules.armor_base_index(ArmorId::from_index(armor));
+                    let base_armor = profile.armor_base_indices[armor];
                     let splash = match base_armor {
                         0..=2 => splash_infantry,
                         3..=5 => splash_vehicle,
@@ -1056,29 +1061,40 @@ impl Profile {
         i64::from(self.sortie[target.armor.index()])
     }
 
-    /// Damage per 1000 frames it deals buildings, concrete armor.
+    /// Peak damage against the retail building classes and their custom Ares
+    /// descendants, using the exact verses bound to each armor identity.
     pub(crate) fn rate_vs_buildings(&self) -> i64 {
-        i64::from(self.vs_plain[8].max(self.vs_plain[7]))
+        self.vs_plain
+            .iter()
+            .enumerate()
+            .filter_map(|(index, &rate)| {
+                (6..=8).contains(&self.armor_base_indices[index]).then_some(i64::from(rate))
+            })
+            .max()
+            .unwrap_or(0)
     }
 
-    /// Peak single-sortie damage against building armors (`wood=6, steel=7, concrete=8`).
+    fn max_sortie_for_armor_classes(&self, first: usize, last: usize) -> i64 {
+        self.sortie
+            .iter()
+            .enumerate()
+            .filter_map(|(index, &damage)| {
+                (first..=last)
+                    .contains(&self.armor_base_indices[index])
+                    .then_some(i64::from(damage))
+            })
+            .max()
+            .unwrap_or(0)
+    }
+
+    /// Peak single-sortie damage against building armors and their custom descendants.
     pub(crate) fn max_building_sortie(&self) -> i64 {
-        self.sortie[6..9]
-            .iter()
-            .copied()
-            .map(i64::from)
-            .max()
-            .unwrap_or(0)
+        self.max_sortie_for_armor_classes(6, 8)
     }
 
-    /// Peak single-sortie damage against armored vehicle armors (`light=3, medium=4, heavy=5`).
+    /// Peak single-sortie damage against armored vehicle armors and their custom descendants.
     pub(crate) fn max_vehicle_sortie(&self) -> i64 {
-        self.sortie[3..6]
-            .iter()
-            .copied()
-            .map(i64::from)
-            .max()
-            .unwrap_or(0)
+        self.max_sortie_for_armor_classes(3, 5)
     }
 
     /// Whether this aircraft is a pure attribute-derived anti-building specialist bomber:
@@ -1091,12 +1107,7 @@ impl Profile {
         }
         let bldg = self.max_building_sortie();
         let veh = self.max_vehicle_sortie();
-        let inf = self.sortie[0..3]
-            .iter()
-            .copied()
-            .map(i64::from)
-            .max()
-            .unwrap_or(0);
+        let inf = self.max_sortie_for_armor_classes(0, 2);
         bldg > 0 && bldg >= veh.saturating_mul(2) && bldg > inf
     }
 
