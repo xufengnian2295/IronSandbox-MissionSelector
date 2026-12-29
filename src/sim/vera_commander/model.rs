@@ -1857,16 +1857,16 @@ mod spawner_child_classification_tests {
     fn commander_profiles_use_custom_ares_armor_interactions() {
         let _ares = crate::rules::ares_switch::read_ares_way(true);
         let processed = crate::rules::native_processing::RulesLayerStack::new(IniFile::from_str(
-            "[ArmorTypes]\ncustom=light\n\
+            "[ArmorTypes]\nf_medium=medium\n\
              [Countries]\n0=Americans\n[Sides]\nGDI=Americans\n\
              [Americans]\nSide=GDI\n\
              [Warheads]\n0=WH\n[Projectiles]\n0=P\n\
-             [WH]\nVerses=100%,100%,100%,100%,100%,100%,100%,100%,100%,100%,100%\nVersus.custom=0%\n\
+             [WH]\nVerses=100%,100%,100%,100%,100%,100%,100%,100%,100%,100%,100%\nVersus.f_medium=0%\n\
              [P]\nInviso=yes\nAG=yes\nAA=yes\n\
              [WPN]\nDamage=100\nROF=10\nRange=6\nProjectile=P\nWarhead=WH\n\
              [VehicleTypes]\n0=ATTACKER\n1=TARGET_CUSTOM\n2=TARGET_LIGHT\n\
              [ATTACKER]\nPrimary=WPN\nStrength=100\nCost=100\nArmor=light\n\
-             [TARGET_CUSTOM]\nStrength=100\nArmor=custom\n\
+             [TARGET_CUSTOM]\nStrength=100\nArmor=f_medium\n\
              [TARGET_LIGHT]\nStrength=100\nArmor=light\n",
         ))
         .process()
@@ -1874,7 +1874,7 @@ mod spawner_child_classification_tests {
         let rules = RuleSet::from_processed_rules(&processed).unwrap();
         let custom_armor = rules.object("TARGET_CUSTOM").unwrap().armor_id();
         assert_eq!(rules.armor_count(), 12);
-        assert_eq!(rules.armor_base_index(custom_armor), 3);
+        assert_eq!(rules.armor_base_index(custom_armor), 4);
         let mut interner = StringInterner::new();
         let attacker = interner.intern("ATTACKER");
         let custom = interner.intern("TARGET_CUSTOM");
