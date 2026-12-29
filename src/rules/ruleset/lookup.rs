@@ -135,6 +135,14 @@ impl RuleSet {
             .map_or(crate::rules::armor::RETAIL_ARMOR_NAMES.len(), |catalog| catalog.len())
     }
 
+    /// Retail inheritance class for broad VERA combat traits; exact damage
+    /// still uses the original bound armor ID and its custom Ares verses.
+    pub(crate) fn armor_base_index(&self, armor: crate::rules::armor::ArmorId) -> usize {
+        self.ares_armors.as_ref().map_or(armor.index(), |catalog| {
+            catalog.retail_default_index(armor)
+        })
+    }
+
     /// This set as a distinct set: a test's copy of a shared retail load.
     #[cfg(any(test, feature = "test-support"))]
     pub fn with_fresh_serial(mut self) -> Self {
