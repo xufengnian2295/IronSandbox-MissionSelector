@@ -3326,7 +3326,7 @@ fn power_plant_to_splice(
     let is_dynamic = crate::sim::cheats::trainer_is_dynamic_ai_house(debug_tools, owner);
     let dyn_preset = dynamic_ai_preset_for_rules(debug_tools, houses, rules, owner);
     let dynamic_surplus = if is_dynamic {
-        dynamic_power_surplus(entities, interner, rules, owner, dyn_preset)
+        dynamic_power_surplus(entities, interner, rules, owner, dyn_preset, Some(ty))
     } else {
         0
     };

@@ -1257,6 +1257,28 @@ pub(crate) fn base_plan_tech_allowed(
         || dynamic_ai_whitelisted_cap_bypass(preset, rules, ty)
 }
 
+/// Surplus a dynamic AI keeps for a key producer (yard or factory) or a
+/// defensive structure. These are the buildings whose loss stops production or
+/// opens the base, so their power only needs a small margin.
+pub(crate) const POWER_RESERVE_KEY: i32 = 75;
+
+/// Surplus a dynamic AI keeps before it may build a lab, radar or superweapon.
+/// One small opening plant must not unlock the high-drain tier and black out
+/// the base.
+pub(crate) const POWER_RESERVE_TECH: i32 = 175;
+
+fn reserve_tier_for(is_key_structure: bool) -> i32 {
+    if is_key_structure {
+        POWER_RESERVE_KEY
+    } else {
+        POWER_RESERVE_TECH
+    }
+}
+
+fn is_key_structure(ty: &ObjectType) -> bool {
+    ty.construction_yard || ty.is_base_defense || ty.factory_type().is_some()
+}
+
 /// Keep the opening margin low between the first plant and first land factory.
 /// When land factories are disabled, an airfield or shipyard qualifies.
 pub(crate) fn dynamic_power_surplus(
@@ -1265,6 +1287,7 @@ pub(crate) fn dynamic_power_surplus(
     rules: &RuleSet,
     owner: InternedId,
     preset: Option<&crate::sim::ai_doctrine::AiDoctrinePreset>,
+    target: Option<&ObjectType>,
 ) -> i32 {
     use crate::map::entities::EntityCategory;
     use crate::rules::object_type::FactoryType;
@@ -1296,10 +1319,12 @@ pub(crate) fn dynamic_power_surplus(
         }
     }
     let baseline = if has_factory || !has_power_plant { 200 } else { 25 };
-    // Dynamic campaign helpers must retain enough spare output for powered
-    // defenses and a tech building to coexist. A small opening plant should
-    // not unlock the Battle Lab/Radar tier and leave the base blacked out.
-    baseline.max(preset.map_or(0, |p| p.ext.power_reserve).max(900))
+    // A flat 900-point reserve made every dynamic AI pour its credits into
+    // plants until it held four spare ones. Tier the margin by what is being
+    // planned instead: a key producer or defense keeps 75, a lab/radar/
+    // superweapon has to clear 175.
+    let tier = target.map_or(POWER_RESERVE_TECH, |ty| reserve_tier_for(is_key_structure(ty)));
+    baseline.max(tier)
 }
 
 /// One-shot mine/trap spawners can trigger endless same-cell rebuilds on dynamic AIs.
@@ -4199,14 +4224,22 @@ mod dragon_lady_power_reserve_tests {
     use crate::rules::ini_parser::IniFile;
 
     #[test]
-    fn dragon_lady_power_reserve_raises_the_opening_surplus_without_changing_baseline() {
+    fn dynamic_ai_reserve_is_tiered_by_the_planned_building() {
+        assert_eq!(reserve_tier_for(true), 75, "a key producer or defense keeps 75");
+        assert_eq!(reserve_tier_for(false), 175, "lab, radar and superweapon keep 175");
+        assert_eq!(POWER_RESERVE_KEY, 75);
+        assert_eq!(POWER_RESERVE_TECH, 175);
+    }
+
+    #[test]
+    fn dynamic_ai_opening_surplus_stays_at_the_shared_baseline() {
         let rules = RuleSet::from_ini(&IniFile::from_str("")).unwrap();
         let mut interner = StringInterner::default();
         let owner = interner.intern("DragonLady");
         let entities = EntityStore::default();
 
         assert_eq!(
-            dynamic_power_surplus(&entities, &interner, &rules, owner, None),
+            dynamic_power_surplus(&entities, &interner, &rules, owner, None, None),
             200,
             "ordinary dynamic AI keeps the existing opening surplus"
         );
@@ -4216,9 +4249,9 @@ mod dragon_lady_power_reserve_tests {
             .find(|preset| preset.id == "dragon_lady_side0")
             .expect("Dragon Lady side 0 preset must be registered");
         assert_eq!(
-            dynamic_power_surplus(&entities, &interner, &rules, owner, Some(dragon_lady)),
-            900,
-            "Dragon Lady must retain the minimum campaign power safety reserve"
+            dynamic_power_surplus(&entities, &interner, &rules, owner, Some(dragon_lady), None),
+            200,
+            "Dragon Lady no longer forces a flat 900-point reserve"
         );
 
         let doubao = crate::sim::ai_doctrine::all_yr_vanilla_presets()
@@ -4226,9 +4259,9 @@ mod dragon_lady_power_reserve_tests {
             .find(|preset| preset.id == "doubao_side0")
             .expect("Doubao side 0 preset must be registered");
         assert_eq!(
-            dynamic_power_surplus(&entities, &interner, &rules, owner, Some(doubao)),
-            900,
-            "Doubao must retain the minimum campaign power safety reserve"
+            dynamic_power_surplus(&entities, &interner, &rules, owner, Some(doubao), None),
+            200,
+            "Doubao no longer forces a flat 900-point reserve"
         );
     }
 }

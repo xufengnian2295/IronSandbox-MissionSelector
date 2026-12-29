@@ -848,7 +848,7 @@ fighter = 55
 bomber = 45
 superweapon = 25
 [presets.ext]
-power_reserve = 900
+power_reserve = 0
 
 [[presets]]
 id = "dragon_lady_side1"
@@ -869,7 +869,7 @@ fighter = 45
 bomber = 50
 superweapon = 25
 [presets.ext]
-power_reserve = 900
+power_reserve = 0
 
 [[presets]]
 id = "dragon_lady_side2"
@@ -890,7 +890,7 @@ fighter = 55
 bomber = 45
 superweapon = 25
 [presets.ext]
-power_reserve = 900
+power_reserve = 0
 
 [[presets]]
 id = "dragon_lady_side3"
@@ -911,7 +911,7 @@ fighter = 55
 bomber = 50
 superweapon = 25
 [presets.ext]
-power_reserve = 900
+power_reserve = 0
 
 [[presets]]
 id = "doubao_side0"
@@ -932,7 +932,7 @@ fighter = 90
 bomber = 70
 superweapon = 25
 [presets.ext]
-power_reserve = 900
+power_reserve = 0
 
 [[presets]]
 id = "doubao_side1"
@@ -953,7 +953,7 @@ fighter = 85
 bomber = 80
 superweapon = 25
 [presets.ext]
-power_reserve = 900
+power_reserve = 0
 
 [[presets]]
 id = "doubao_side2"
@@ -974,7 +974,7 @@ fighter = 80
 bomber = 70
 superweapon = 25
 [presets.ext]
-power_reserve = 900
+power_reserve = 0
 
 [[presets]]
 id = "doubao_side3"
@@ -995,4 +995,4 @@ fighter = 90
 bomber = 75
 superweapon = 25
 [presets.ext]
-power_reserve = 900
+power_reserve = 0
