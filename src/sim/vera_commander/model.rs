@@ -11,7 +11,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::rules::armor::{ArmorId, RETAIL_ARMOR_NAMES};
+use crate::rules::armor::ArmorId;
 use crate::rules::locomotor_type::{MovementZone, SpeedType};
 use crate::rules::object_type::{FactoryType, ObjectCategory, ObjectType};
 use crate::rules::ruleset::RuleSet;
@@ -82,7 +82,7 @@ pub(crate) struct Profile {
     pub kind: Kind,
     pub cost: i32,
     pub hp: i32,
-    pub armor: usize,
+    pub armor: ArmorId,
     /// Sight, in cells.
     pub sight: i32,
     pub speed: i32,
@@ -92,17 +92,17 @@ pub(crate) struct Profile {
     pub ground_range: i32,
     /// Damage per 1000 frames against a ground (or naval) object of each
     /// armor.
-    pub vs_ground: [i32; ARMORS],
+    pub vs_ground: Vec<i32>,
     /// The same without its mind control, which takes no building and no
     /// unit immune to it (`ImmuneToPsionics=`).
-    pub vs_plain: [i32; ARMORS],
+    pub vs_plain: Vec<i32>,
     /// Mind control cannot take it.
     pub immune_psionics: bool,
     /// Damage per 1000 frames against an aircraft of each armor.
-    pub vs_air: [i32; ARMORS],
+    pub vs_air: Vec<i32>,
     /// For an aircraft that reloads at an airfield: the damage one full
     /// load deals a ground object of each armor.
-    pub sortie: [i32; ARMORS],
+    pub sortie: Vec<i32>,
     /// Its weapon latches onto a vehicle and keeps hurting it from inside
     /// (a terror drone, `Parasite=`), out of reach of the victim's friends.
     pub parasite: bool,
@@ -173,15 +173,15 @@ pub(crate) struct Profile {
     /// frames against a ground object and an aircraft of each armor, and
     /// that weapon's reach in cells; and the same of the weapon it fires on
     /// the move.
-    pub deployed_vs: [i32; ARMORS],
-    pub deployed_vs_air: [i32; ARMORS],
+    pub deployed_vs: Vec<i32>,
+    pub deployed_vs_air: Vec<i32>,
     pub deployed_range: i32,
-    pub walking_vs: [i32; ARMORS],
-    pub walking_vs_air: [i32; ARMORS],
+    pub walking_vs: Vec<i32>,
+    pub walking_vs_air: Vec<i32>,
     /// Health per 1000 frames its weapon mends on an object of each armor
     /// (`Damage=` below zero: an IFV's RepairBullet with an engineer
     /// aboard), and that weapon's reach in cells.
-    pub repair: [i32; ARMORS],
+    pub repair: Vec<i32>,
     pub repair_range: i32,
     /// A vehicle simple deployer that deploys to fire its artillery weapon
     /// (`IsSimpleDeployer=`, `DeployFire=`: a Siege Chopper).
@@ -213,7 +213,7 @@ pub(crate) struct Profile {
     pub hover_airborne: bool,
     /// Bitmask of target armors (`0..ARMORS`) affected (`verses > 0%`) by this
     /// unit's enemy-affecting debuff / EMP / freeze warheads.
-    pub debuff_armors: u16,
+    pub debuff_armors: Vec<bool>,
 }
 
 /// Damage per 1000 frames a mind controller is counted to deal: it takes
@@ -335,58 +335,8 @@ fn reach_of(weapon: &crate::rules::weapon_type::WeaponType, rules: &RuleSet) -> 
 /// honoring both Ares retained `ares_verses` (`WarheadType::interaction`) and stock
 /// `verses_f64`.
 #[inline]
-fn warhead_verse_at(warhead: &crate::rules::warhead_type::WarheadType, armor: usize) -> f64 {
-    f64::from_bits(
-        warhead
-            .interaction(ArmorId::from_index(armor))
-            .multiplier()
-            .bits(),
-    )
-}
-
-/// Map `object.armor` to its retail `0..ARMORS` slot (`none..special_2`), or
-/// classify custom Ares armor names into the matching category bucket so custom
-/// structure/vehicle/infantry armors never collapse onto `0` (`none`).
-fn effective_armor_slot(object: &ObjectType) -> usize {
-    if object.armor.trim().is_empty() {
-        return 0;
-    }
-    if let Some(idx) = RETAIL_ARMOR_NAMES
-        .iter()
-        .position(|candidate| candidate.eq_ignore_ascii_case(&object.armor))
-    {
-        return idx;
-    }
-    let lower = object.armor.to_ascii_lowercase();
-    match object.category {
-        ObjectCategory::Building => {
-            if lower.contains("concrete") {
-                8
-            } else if lower.contains("steel") || lower.contains("defense") {
-                7
-            } else {
-                6
-            }
-        }
-        ObjectCategory::Vehicle | ObjectCategory::Aircraft => {
-            if lower.contains("heavy") || lower.contains("capital") {
-                5
-            } else if lower.contains("medium") {
-                4
-            } else {
-                3
-            }
-        }
-        ObjectCategory::Infantry => {
-            if lower.contains("plate") || lower.contains("hero") {
-                2
-            } else if lower.contains("flak") || lower.contains("rock") {
-                1
-            } else {
-                0
-            }
-        }
-    }
+fn warhead_verse_at(warhead: &crate::rules::warhead_type::WarheadType, armor: ArmorId) -> f64 {
+    f64::from_bits(warhead.interaction(armor).multiplier().bits())
 }
 
 impl Profile {
@@ -438,7 +388,7 @@ impl Profile {
         // Percent, rounded: like the warheads' verses, a float read once.
         let percent = (f64::from(garrison.open_topped_damage_multiplier).clamp(0.0, 10.0) * 100.0)
             .round() as i64;
-        let boost = |values: &mut [i32; ARMORS]| {
+        let boost = |values: &mut [i32]| {
             for value in values.iter_mut() {
                 *value = i32::try_from(i64::from(*value) * percent / 100).unwrap_or(i32::MAX);
             }
@@ -495,7 +445,7 @@ impl Profile {
             100
         };
         let percent = damage * rate / 100;
-        let boost = |values: &mut [i32; ARMORS]| {
+        let boost = |values: &mut [i32]| {
             for value in values.iter_mut() {
                 *value = i32::try_from(i64::from(*value) * percent / 100).unwrap_or(i32::MAX);
             }
@@ -517,23 +467,24 @@ impl Profile {
     /// `object`'s profile, armed with its weapons or only the one in `only`
     /// of its weapon list.
     fn arming(object: &ObjectType, rules: &RuleSet, only: Option<usize>) -> Self {
+        let armor_count = rules.armor_count();
         let mut profile = Self {
             kind: Kind::Other,
             cost: object.cost.max(0),
             hp: object.strength.max(1),
-            armor: effective_armor_slot(object).min(ARMORS - 1),
+            armor: object.armor_id(),
             sight: object
                 .sight
                 .clamp(0, i32::from(crate::sim::vision::MAX_SIGHT_RANGE)),
             speed: object.speed.max(0),
             range: 0,
             ground_range: 0,
-            vs_ground: [0; ARMORS],
-            vs_plain: [0; ARMORS],
+            vs_ground: vec![0; armor_count],
+            vs_plain: vec![0; armor_count],
             immune_psionics: object.immune_to_psionics
                 || object.category == ObjectCategory::Building,
-            vs_air: [0; ARMORS],
-            sortie: [0; ARMORS],
+            vs_air: vec![0; armor_count],
+            sortie: vec![0; armor_count],
             parasite: false,
             crusher: object.category == ObjectCategory::Vehicle
                 && !object.naval
@@ -586,12 +537,12 @@ impl Profile {
                 && object.deploy_fire
                 && object.undeploy_delay < 0
                 && !object.immune_to_radiation,
-            deployed_vs: [0; ARMORS],
-            deployed_vs_air: [0; ARMORS],
+            deployed_vs: vec![0; armor_count],
+            deployed_vs_air: vec![0; armor_count],
             deployed_range: 0,
-            walking_vs: [0; ARMORS],
-            walking_vs_air: [0; ARMORS],
-            repair: [0; ARMORS],
+            walking_vs: vec![0; armor_count],
+            walking_vs_air: vec![0; armor_count],
+            repair: vec![0; armor_count],
             repair_range: 0,
             simple_deployer: object.category == ObjectCategory::Vehicle
                 && object.is_simple_deployer
@@ -614,7 +565,7 @@ impl Profile {
             siege_range: 0,
             air_role: AirRole::None,
             hover_airborne: false,
-            debuff_armors: 0,
+            debuff_armors: vec![false; armor_count],
         };
         profile.hover_airborne = profile.flies
             && !profile.airport_bound
@@ -768,21 +719,21 @@ impl Profile {
                     if ag || (!aa && !ag) {
                         profile.ground_range = profile.ground_range.max(range);
                     }
-                    for armor in 0..ARMORS {
-                        if warhead_verse_at(warhead, armor) > 0.0 {
-                            profile.debuff_armors |= 1u16 << armor;
+                    for armor in 0..armor_count {
+                        if warhead_verse_at(warhead, ArmorId::from_index(armor)) > 0.0 {
+                            profile.debuff_armors[armor] = true;
                         }
                     }
                 }
                 if is_primary_slot && !sub_wpn.camera && can_affect_enemies {
-                    let sub_max_v = (0..ARMORS)
-                        .map(|armor| warhead_verse_at(warhead, armor))
+                    let sub_max_v = (0..armor_count)
+                        .map(|armor| warhead_verse_at(warhead, ArmorId::from_index(armor)))
                         .fold(0.0_f64, f64::max);
                     if sub_max_v > 0.0 {
                         primary_max_damage = primary_max_damage.max(sub_wpn.damage.max(0));
                         primary_max_verses = primary_max_verses.max(sub_max_v);
                     }
-                    if (6..=8).any(|armor| warhead_verse_at(warhead, armor) > 0.001) {
+                    if (6..=8).any(|armor| warhead_verse_at(warhead, ArmorId::from_index(armor)) > 0.001) {
                         primary_struct_verses_zero = false;
                     }
                     primary_has_debuff |= has_debuff;
@@ -844,7 +795,7 @@ impl Profile {
                 // dog, whose bite hurts infantry only.
                 profile.parasite |= parasite
                     && rate > 0
-                    && (3..=5).any(|armor| warhead_verse_at(warhead, armor) > 0.0);
+                    && (3..=5).any(|armor| warhead_verse_at(warhead, ArmorId::from_index(armor)) > 0.0);
                 // Splash hits the units around the one it aims at as well,
                 // falling off to `PercentAtMax=` at its edge; read in hundredths,
                 // so the weighing stays integer math.
@@ -859,8 +810,8 @@ impl Profile {
                         * i64::from(sub_wpn.burst.max(1))
                         * 1000
                         / rof;
-                    for armor in 0..ARMORS {
-                        let verses = warhead_verse_at(warhead, armor);
+                    for armor in 0..armor_count {
+                        let verses = warhead_verse_at(warhead, ArmorId::from_index(armor));
                         let percent = (verses * 100.0).round() as i64;
                         let value =
                             i32::try_from((mend * percent / 100).max(0)).unwrap_or(i32::MAX);
@@ -887,9 +838,9 @@ impl Profile {
                         profile.deployed_range = profile.deployed_range.max(range);
                     }
                 }
-                for armor in 0..ARMORS {
+                for armor in 0..armor_count {
                     // Percent, rounded: the one float this model reads.
-                    let verses = warhead_verse_at(warhead, armor);
+                    let verses = warhead_verse_at(warhead, ArmorId::from_index(armor));
                     let percent = (verses * 100.0).round() as i64;
                     let value = (rate * percent / 100).max(0);
                     // The infantry armors, then the vehicles'.
@@ -942,7 +893,7 @@ impl Profile {
         profile.siege_range = profile.ground_range.max(profile.deployed_range);
         let lethal_armed = profile.hits_ground() || profile.hits_air();
         let is_carrier_transport = object.passengers > 0
-            && ((!lethal_armed && profile.debuff_armors == 0)
+            && ((!lethal_armed && !profile.debuff_armors.iter().any(|&affected| affected))
                 || (!object.can_attack_move() && !object.can_passive_acquire));
         if profile.flies
             && has_non_camera_weapon
@@ -1053,13 +1004,13 @@ impl Profile {
         }
         let (deployed, walking) = if target.flies {
             (
-                self.deployed_vs_air[target.armor],
-                self.walking_vs_air[target.armor],
+                self.deployed_vs_air[target.armor.index()],
+                self.walking_vs_air[target.armor.index()],
             )
         } else {
             (
-                self.deployed_vs[target.armor],
-                self.walking_vs[target.armor],
+                self.deployed_vs[target.armor.index()],
+                self.walking_vs[target.armor.index()],
             )
         };
         i64::from(deployed) - i64::from(walking)
@@ -1068,7 +1019,7 @@ impl Profile {
     /// Damage per 1000 frames it deals `target`.
     pub(crate) fn rate_vs(&self, target: &Profile) -> i64 {
         if target.flies {
-            return i64::from(self.vs_air[target.armor]);
+            return i64::from(self.vs_air[target.armor.index()]);
         }
         let may = if target.underwater {
             self.hits_submerged
@@ -1078,9 +1029,9 @@ impl Profile {
             self.hits_land && !self.only_submerged
         };
         let fire = if may && target.immune_psionics {
-            i64::from(self.vs_plain[target.armor])
+            i64::from(self.vs_plain[target.armor.index()])
         } else if may {
-            i64::from(self.vs_ground[target.armor])
+            i64::from(self.vs_ground[target.armor.index()])
         } else {
             0
         };
@@ -1097,7 +1048,7 @@ impl Profile {
         if target.flies || self.rate_vs(target) <= 0 {
             return 0;
         }
-        i64::from(self.sortie[target.armor])
+        i64::from(self.sortie[target.armor.index()])
     }
 
     /// Damage per 1000 frames it deals buildings, concrete armor.
@@ -1145,8 +1096,8 @@ impl Profile {
     }
 
     /// Whether its debuff/freeze/EMP warhead affects `armor` (`verses > 0%`).
-    pub(crate) fn debuff_affects(&self, armor: usize) -> bool {
-        armor < ARMORS && (self.debuff_armors & (1u16 << armor)) != 0
+    pub(crate) fn debuff_affects(&self, armor: ArmorId) -> bool {
+        self.debuff_armors.get(armor.index()).copied().unwrap_or(false)
     }
 }
 
@@ -1895,6 +1846,39 @@ mod spawner_child_classification_tests {
         }
         let rate = (reachable * FIRE_SCALE * reachable + time * all / 2) / (time * all);
         i64::try_from(rate).unwrap_or(i64::MAX)
+    }
+
+    #[test]
+    fn commander_profiles_use_custom_ares_armor_interactions() {
+        let _ares = crate::rules::ares_switch::read_ares_way(true);
+        let processed = crate::rules::native_processing::RulesLayerStack::new(IniFile::from_str(
+            "[ArmorTypes]\ncustom=light\n\
+             [Countries]\n0=Americans\n[Sides]\nGDI=Americans\n\
+             [Americans]\nSide=GDI\n\
+             [Warheads]\n0=WH\n[Projectiles]\n0=P\n\
+             [WH]\nVerses=100%,100%,100%,100%,100%,100%,100%,100%,100%,100%,100%\nVersus.custom=0%\n\
+             [P]\nInviso=yes\nAG=yes\nAA=yes\n\
+             [WPN]\nDamage=100\nROF=10\nRange=6\nProjectile=P\nWarhead=WH\n\
+             [VehicleTypes]\n0=ATTACKER\n1=TARGET_CUSTOM\n2=TARGET_LIGHT\n\
+             [ATTACKER]\nPrimary=WPN\nStrength=100\nCost=100\nArmor=light\n\
+             [TARGET_CUSTOM]\nStrength=100\nArmor=custom\n\
+             [TARGET_LIGHT]\nStrength=100\nArmor=light\n",
+        ))
+        .process()
+        .unwrap();
+        let rules = RuleSet::from_processed_rules(&processed).unwrap();
+        let mut interner = StringInterner::new();
+        let attacker = interner.intern("ATTACKER");
+        let custom = interner.intern("TARGET_CUSTOM");
+        let light = interner.intern("TARGET_LIGHT");
+        let profiles = Profiles::new(&interner, &rules);
+
+        let gun = profiles.get(attacker).unwrap();
+        assert_eq!(gun.rate_vs(profiles.get(custom).unwrap()), 0);
+        assert!(
+            gun.rate_vs(profiles.get(light).unwrap()) > 0,
+            "the same weapon must still hit the retail light armor"
+        );
     }
 
     #[test]
