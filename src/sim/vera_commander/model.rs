@@ -1872,6 +1872,9 @@ mod spawner_child_classification_tests {
         .process()
         .unwrap();
         let rules = RuleSet::from_processed_rules(&processed).unwrap();
+        let custom_armor = rules.object("TARGET_CUSTOM").unwrap().armor_id();
+        assert_eq!(rules.armor_count(), 12);
+        assert_eq!(rules.armor_base_index(custom_armor), 3);
         let mut interner = StringInterner::new();
         let attacker = interner.intern("ATTACKER");
         let custom = interner.intern("TARGET_CUSTOM");
