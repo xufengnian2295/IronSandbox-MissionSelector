@@ -128,6 +128,13 @@ impl RuleSet {
         self.serial
     }
 
+    /// Number of bound armor identities the VERA combat model must weigh.
+    pub(crate) fn armor_count(&self) -> usize {
+        self.ares_armors
+            .as_ref()
+            .map_or(crate::rules::armor::RETAIL_ARMOR_NAMES.len(), |catalog| catalog.len())
+    }
+
     /// This set as a distinct set: a test's copy of a shared retail load.
     #[cfg(any(test, feature = "test-support"))]
     pub fn with_fresh_serial(mut self) -> Self {
