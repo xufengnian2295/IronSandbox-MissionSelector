@@ -4924,6 +4924,8 @@ DeploysInto=SOME_TURRET
         assert!(!checked_countries.is_empty());
     }
 
-    #[path = "../../ai_doctrine_extra_tests.rs"]
-    mod extra_tests;
+    // Resolve the sibling file from this source file rather than the inline module directory.
+    mod extra_tests {
+        include!("ai_doctrine_extra_tests.rs");
+    }
 }
