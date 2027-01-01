@@ -1175,6 +1175,15 @@ pub fn populate_launch_houses(
             if slot.previous_vera {
                 house.keep_team_ai();
             }
+            // Capture the slot's original lobby choice before any later
+            // runtime difficulty adjustment can affect commander tuning.
+            if house.plays_commander() {
+                house.set_nexgen_tier(
+                    crate::sim::commander_state::NexGenTier::from_lobby_handicap(
+                        slot.difficulty.table_index(),
+                    ),
+                );
+            }
             if house.commander_uses_player_rules(sim.session.rule_policy()) {
                 house.set_difficulty_multipliers(
                     HouseDifficulty::Normal,
