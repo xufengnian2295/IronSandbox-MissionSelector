@@ -1,4 +1,3 @@
-// Copyright (c) 2027 OpenAI
 // SPDX-License-Identifier: GPL-3.0-only
 //
 // NexGen integration boundary. The upstream project remains the source of
