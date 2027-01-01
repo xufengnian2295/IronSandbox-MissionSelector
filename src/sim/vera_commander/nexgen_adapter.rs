@@ -1249,17 +1249,8 @@ mod tests {
             .is_none()
         );
         assert!(
-            NexGenSpecialPayload::resolve(
-                4,
-                11,
-                0x1000,
-                0,
-                120,
-                3 | (4 << 16),
-                22,
-                &identities
-            )
-            .is_none()
+            NexGenSpecialPayload::resolve(4, 11, 0x1000, 0, 120, 3 | (4 << 16), 22, &identities)
+                .is_none()
         );
         assert!(
             NexGenSpecialPayload::resolve(
