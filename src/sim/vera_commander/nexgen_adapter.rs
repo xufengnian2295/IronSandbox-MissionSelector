@@ -524,7 +524,10 @@ mod tests {
 
         assert_eq!(
             NexGenProductionPayload::resolve(
-                NexGenTypeRef { pointer: 0x4000, array_index: 11 },
+                NexGenTypeRef {
+                    pointer: 0x4000,
+                    array_index: 11
+                },
                 3,
                 true,
                 &identities,
@@ -538,7 +541,10 @@ mod tests {
         );
         assert_eq!(
             NexGenProductionPayload::resolve(
-                NexGenTypeRef { pointer: 0x4000, array_index: 12 },
+                NexGenTypeRef {
+                    pointer: 0x4000,
+                    array_index: 12
+                },
                 3,
                 true,
                 &identities,
@@ -555,7 +561,11 @@ mod tests {
 
         assert_eq!(
             NexGenPlacementPayload::resolve(0x5000, 512, 768, &identities),
-            Some(NexGenPlacementPayload { type_id, cell_x: 2, cell_y: 3 })
+            Some(NexGenPlacementPayload {
+                type_id,
+                cell_x: 2,
+                cell_y: 3
+            })
         );
         assert_eq!(
             NexGenPlacementPayload::resolve(0x5000, -1, 768, &identities),
