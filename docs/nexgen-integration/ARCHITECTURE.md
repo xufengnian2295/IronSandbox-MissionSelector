@@ -125,3 +125,27 @@ NexGen 的 `bot/rust/src/brain/difficulty.rs` 明确说明：游戏内原生 AI 
 - 新增辅助 AI 创建路径明确设置 `AiProfile::Vera`、`HouseDifficulty::Hard`，随后调用 `play_ai_profile`。因此接管辅助 AI 时应在新增辅助 AI 的专用创建标记上启用 NexGen，而不是把所有战役电脑房屋都改成 NexGen。
 - 战役地图原有电脑房屋仍按其原生/地图规则创建；本需求不触碰它们。
 - `NormalizedSkirmishSlot` 当前包含 `ai_profile`、`difficulty`、`previous_vera` 等字段；遭遇战的接入改动应集中在电脑座位的 profile/driver 绑定处，避免影响真人、观战位和地图任务房屋。
+
+
+## 驱动与命令执行的进一步核查
+
+钢铁沙盒现有 VERA Commander 的实现路径已经给出了可复用的命令边界：
+
+- 指挥官的 `think(...)` 返回按组排列的 `Vec<Vec<CommandEnvelope>>`。
+- 驱动最终调用 `Simulation::apply_house_order_groups(groups, rules, effects)`。
+- `CommandEnvelope` 明确将来源标记为 `CommandSender::HouseOrder`，在模拟器里按电脑房屋自己的身份提交命令，走与玩家命令相同的合法性检查。
+- 可用命令包括移动、对目标攻击、攻击移动、警戒、部署、生产队列、放置已完成建筑、出售建筑、维修、载客/卸载、占领、超武等。
+
+因此 NexGen 的 `Order` 不能直接透传：它使用的是原版扩展 DLL 的操作码、对象指针和类型数组索引；钢铁沙盒使用稳定实体 ID、`InternedId` 和强类型 `Command`。需要做一张逐操作映射表，并对没有等价命令的动作实现适配或明确暂不支持。
+
+## 每房屋决策状态的保存问题
+
+钢铁沙盒的 VERA `CommanderState` 明确是随房屋保存并参与状态哈希的（`Serialize`、`Deserialize`、`Hash`）。NexGen 的 `Brain` 当前只有 `Default` 派生，不是可直接存档的状态对象；它内部还有多组计时器、任务/路线/库存记忆和 `HashMap`，不能把它放进现有的临时 profiles cache 就算完成。
+
+实现前必须先决定状态生命周期：
+1. 最终方案优先让每个 NexGen Brain 的必要战略记忆可保存、可重载，并确保锁步哈希稳定。
+2. 对可从当前地图重新计算的缓存（路线、地形索引、对象索引等）不保存，读档后重建。
+3. 对真正影响后续决策的记忆（任务进度、生产回执、敌情记忆、计时器等）必须持久化，不能读档时无条件清空。
+4. 不可序列化或含浮点缓存的字段要单独设计稳定快照；不能直接对随机迭代顺序的 HashMap 做状态哈希。
+
+这项工作与状态适配、命令适配并列，是移植能否正确支持读档和回放的核心，不应留到最后补救。
