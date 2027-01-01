@@ -223,6 +223,81 @@ impl NexGenDeliveryPayload {
     }
 }
 
+/// NexGen op=3 deploy semantics. Kind 0 addresses vehicle/MCV posture;
+/// kinds 1 and 2 request infantry deploy and undeploy respectively.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NexGenDeployKind {
+    VehicleOrMcv,
+    InfantryDeploy,
+    InfantryUndeploy,
+}
+
+impl TryFrom<u8> for NexGenDeployKind {
+    type Error = u8;
+
+    fn try_from(value: u8) -> Result<Self, Self::Error> {
+        match value {
+            0 => Ok(Self::VehicleOrMcv),
+            1 => Ok(Self::InfantryDeploy),
+            2 => Ok(Self::InfantryUndeploy),
+            other => Err(other),
+        }
+    }
+}
+
+/// Deployment request resolved to a stable entity identity. The vehicle/MCV
+/// variant remains a posture toggle at the NexGen protocol layer; callers
+/// must inspect current state before emitting a native command.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NexGenDeployPayload {
+    pub entity_id: u64,
+    pub kind: NexGenDeployKind,
+}
+
+impl NexGenDeployPayload {
+    pub fn resolve(
+        entity_pointer: u32,
+        entity_unique_id: u32,
+        kind: u8,
+        identities: &NexGenIdentityMap,
+    ) -> Option<Self> {
+        Some(Self {
+            entity_id: identities.resolve_entity(entity_pointer, entity_unique_id)?,
+            kind: NexGenDeployKind::try_from(kind).ok()?,
+        })
+    }
+}
+
+/// Exact NexGen op=8 production cancellation identity. A factory, its owner,
+/// its unique production slot, and its product type must all match the same
+/// current observation before cancellation can be translated.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NexGenCancelPayload {
+    pub house_id: InternedId,
+    pub factory_id: u64,
+    pub production_unique_id: u32,
+    pub product_type_id: InternedId,
+}
+
+impl NexGenCancelPayload {
+    pub fn resolve(
+        house_pointer: u32,
+        house_array_index: i32,
+        factory_pointer: u32,
+        factory_unique_id: u32,
+        product_type: NexGenTypeRef,
+        identities: &NexGenIdentityMap,
+    ) -> Option<Self> {
+        Some(Self {
+            house_id: identities.resolve_house(house_pointer, house_array_index)?,
+            factory_id: identities.resolve_entity(factory_pointer, factory_unique_id)?,
+            production_unique_id: factory_unique_id,
+            product_type_id: identities
+                .resolve_type(product_type.pointer, product_type.array_index)?,
+        })
+    }
+}
+
 /// Errors while building the identity table for one NexGen observation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NexGenIdentityMapError {
@@ -580,6 +655,74 @@ mod tests {
             Some(NexGenDeliveryPayload { type_id })
         );
         assert_eq!(NexGenDeliveryPayload::resolve(0x6000, &identities), None);
+    }
+
+    #[test]
+    fn deploy_payload_requires_exact_entity_identity_and_known_kind() {
+        let mut identities = NexGenIdentityMap::default();
+        identities.register_entity(0x7000, 91, 9001).unwrap();
+
+        assert_eq!(
+            NexGenDeployPayload::resolve(0x7000, 91, 0, &identities),
+            Some(NexGenDeployPayload {
+                entity_id: 9001,
+                kind: NexGenDeployKind::VehicleOrMcv,
+            })
+        );
+        assert_eq!(
+            NexGenDeployPayload::resolve(0x7000, 92, 1, &identities),
+            None
+        );
+        assert_eq!(NexGenDeployPayload::resolve(0x7000, 91, 3, &identities), None);
+    }
+
+    #[test]
+    fn cancel_payload_requires_matching_factory_house_and_product() {
+        let mut identities = NexGenIdentityMap::default();
+        let house_id = InternedId::from_index(2);
+        let product_type_id = InternedId::from_index(8);
+        identities.register_house(0x8000, 2, house_id).unwrap();
+        identities.register_entity(0x9000, 44, 9044).unwrap();
+        identities.register_type(0xa000, 17, product_type_id).unwrap();
+
+        assert_eq!(
+            NexGenCancelPayload::resolve(
+                0x8000,
+                2,
+                0x9000,
+                44,
+                NexGenTypeRef { pointer: 0xa000, array_index: 17 },
+                &identities,
+            ),
+            Some(NexGenCancelPayload {
+                house_id,
+                factory_id: 9044,
+                production_unique_id: 44,
+                product_type_id,
+            })
+        );
+        assert_eq!(
+            NexGenCancelPayload::resolve(
+                0x8000,
+                3,
+                0x9000,
+                44,
+                NexGenTypeRef { pointer: 0xa000, array_index: 17 },
+                &identities,
+            ),
+            None
+        );
+        assert_eq!(
+            NexGenCancelPayload::resolve(
+                0x8000,
+                2,
+                0x9000,
+                44,
+                NexGenTypeRef { pointer: 0xa000, array_index: 18 },
+                &identities,
+            ),
+            None
+        );
     }
 
     #[test]
