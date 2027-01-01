@@ -141,10 +141,7 @@ impl NexGenMissionKind {
     pub const fn uses_special_protocol(self) -> bool {
         matches!(
             self,
-            Self::ControlledAttack
-                | Self::PressureAdvance
-                | Self::Sentry
-                | Self::RadiationAttack
+            Self::ControlledAttack | Self::PressureAdvance | Self::Sentry | Self::RadiationAttack
         )
     }
 
