@@ -4482,6 +4482,8 @@ Prerequisite=TESTYARD"#
         ]);
     }
 
-    #[path = "../ai_base_building_wave_tests.rs"]
-    mod wave_tests;
+    // Resolve the sibling file from this source file rather than the inline module directory.
+    mod wave_tests {
+        include!("ai_base_building_wave_tests.rs");
+    }
 }
