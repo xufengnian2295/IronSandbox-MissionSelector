@@ -3649,6 +3649,9 @@ impl Simulation {
             frame as i32,
         );
         house.play_ai_profile(profile, rules, array_index, frame as i32);
+        house.set_nexgen_tier(Some(
+            crate::sim::commander_state::NexGenTier::for_helper_ai(),
+        ));
         house.stamp_computer_iq(rules.general.max_iq_levels);
         house.resolve_multiplay_passive(rules, Some(&country_name));
         house.project_country_mults(rules, &self.interner);
