@@ -4,6 +4,11 @@
 // truth for tier names and handicap values; see the vendored-source plan in
 // docs/nexgen-integration/SOURCE_AUDIT.md.
 
+
+use std::collections::{HashMap, HashSet};
+
+use crate::sim::intern::InternedId;
+
 pub use crate::sim::commander_state::{NexGenPolicyBook, NexGenTier};
 
 /// The upstream NexGen.ini [Difficulty] values, represented separately from
@@ -58,6 +63,73 @@ impl NexGenDifficultyRules {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+
+    #[test]
+    fn identity_map_requires_the_exact_object_pointer_and_unique_id_pair() {
+        let mut map = NexGenIdentityMap::default();
+        map.register_entity(0x1000, 41, 9001).unwrap();
+
+        assert_eq!(map.resolve_entity(0x1000, 41), Some(9001));
+        assert_eq!(map.resolve_entity(0x1000, 42), None);
+        assert_eq!(map.resolve_entity(0x2000, 41), None);
+        assert_eq!(
+            map.register_entity(0x1000, 42, 9002),
+            Err(NexGenIdentityMapError::DuplicatePointer)
+        );
+        assert_eq!(
+            map.register_entity(0x2000, 41, 9002),
+            Err(NexGenIdentityMapError::DuplicateObjectUniqueId)
+        );
+        assert_eq!(
+            map.register_entity(0x2000, 42, 9001),
+            Err(NexGenIdentityMapError::DuplicateStableEntityId)
+        );
+    }
+
+    #[test]
+    fn identity_map_requires_matching_house_and_type_secondary_keys() {
+        let mut map = NexGenIdentityMap::default();
+        let house = InternedId::from_index(7);
+        let kind = InternedId::from_index(19);
+
+        map.register_house(0x3000, 2, house).unwrap();
+        map.register_type(0x4000, 11, kind).unwrap();
+
+        assert_eq!(map.resolve_house(0x3000, 2), Some(house));
+        assert_eq!(map.resolve_house(0x3000, 3), None);
+        assert_eq!(map.resolve_house(0x5000, 2), None);
+        assert_eq!(map.resolve_type(0x4000, 11), Some(kind));
+        assert_eq!(map.resolve_type(0x4000, 12), None);
+        assert_eq!(map.resolve_type(0x6000, 11), None);
+    }
+
+    #[test]
+    fn identity_map_rejects_null_and_duplicate_identities() {
+        let mut map = NexGenIdentityMap::default();
+        assert_eq!(
+            map.register_entity(0, 1, 1),
+            Err(NexGenIdentityMapError::ZeroPointer)
+        );
+        assert_eq!(
+            map.register_entity(1, 0, 1),
+            Err(NexGenIdentityMapError::ZeroObjectUniqueId)
+        );
+
+        let house = InternedId::from_index(3);
+        map.register_house(10, 0, house).unwrap();
+        assert_eq!(
+            map.register_house(11, 1, house),
+            Err(NexGenIdentityMapError::DuplicateStableHouseId)
+        );
+
+        let kind = InternedId::from_index(4);
+        map.register_type(20, 0, kind).unwrap();
+        assert_eq!(
+            map.register_type(21, 1, kind),
+            Err(NexGenIdentityMapError::DuplicateStableTypeId)
+        );
+    }
 
     #[test]
     fn lobby_handicap_maps_to_the_matching_nexgen_tier() {
