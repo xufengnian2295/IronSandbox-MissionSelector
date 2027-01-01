@@ -81,3 +81,18 @@ The same source defines `Snap<'a>` as a borrowed view over `World`, `GameState`,
 **Required refactor:** split the upstream runtime into (a) a serializable, versioned per-house `BrainState`, (b) a per-match/per-map derived `World` cache that can be rebuilt, and (c) a per-think borrowed snapshot. The persistent state must be keyed to a stable house identity rather than only NexGen's native seat/pointer pair. Before the full conversion, inventory every `Brain` field and classify it as persistent, rebuildable, or transient; do not assume that all maps or timers can safely be reset.
 
 The existing VERA `CommanderState` demonstrates the engine's required persistence contract: it derives `Serialize`, `Deserialize`, `Hash`, and equality, and is stored on `HouseState`. NexGen needs an equivalent deterministic contract, not merely an in-memory `HashMap<house, Brain>`.
+
+
+## 8. Upstream crate boundary and runtime dependencies
+
+The upstream `bot/rust` package is currently a binary package named `nexgen-rust`. Its `main.rs` declares the modules directly; there is no existing library target to depend on from IronSandbox.
+
+The entrypoint's live mode calls `live::play`, which connects to the game's WebSocket interface, opens the shared-memory command ring, reads the native catalog/state, and drives the live loop. The decision code is not independent of that runtime yet:
+
+- `brain.rs` imports its game model and command types from `bridge.rs`, generated protocol types from `wire`, rules from `config.rs`, and navigation from `nav.rs`.
+- `Brain::plan` consumes borrowed `Snap` values and a `World`; it does not itself perform the whole live cycle.
+- The upstream source tree contains a large `brain/` module family and supporting scenario/policy data. This is a substantial subsystem, not a single file that can be copied into the commander crate.
+
+**Required extraction boundary:** preserve the original executable as an upstream-compatible target while introducing a library-facing decision API. Keep WebSocket transport, shared-memory ring operations, native DLL bindings, and upstream-specific process startup outside the engine-facing library. The engine adapter should supply equivalent snapshot data and receive typed plans/receipts without requiring the NexGen process or native extension to be running.
+
+A direct Cargo dependency on the current binary package, or importing only `brain.rs` while leaving its bridge/runtime assumptions intact, is not a valid integration.
