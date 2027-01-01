@@ -4655,6 +4655,20 @@ mod signed_country_side_tests {
     use crate::rules::{ini_parser::IniFile, ruleset::RuleSet};
 
     #[test]
+    fn nexgen_policy_tier_survives_house_snapshot_roundtrip() {
+        let mut house = HouseState::new(Default::default(), 0, None, false, 0, 10);
+        house.set_nexgen_tier(Some(crate::sim::commander_state::NexGenTier::Easy));
+
+        let bytes = crate::util::save_codec::serialize(&house).unwrap();
+        let restored: HouseState = crate::util::save_codec::deserialize(&bytes).unwrap();
+
+        assert_eq!(
+            restored.nexgen_tier(),
+            Some(crate::sim::commander_state::NexGenTier::Easy)
+        );
+    }
+
+    #[test]
     fn registered_country_retains_negative_side_instead_of_declared_fallback() {
         let rules = RuleSet::from_ini(&IniFile::from_str(
             "[Countries]\n0=Bound\n1=Unbound\n[Sides]\nAllied=Bound\n",
