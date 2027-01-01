@@ -149,6 +149,80 @@ impl TryFrom<u8> for NexGenMissionKind {
     }
 }
 
+/// A type identity supplied by the upstream process. The pointer and array
+/// index are valid only for the current observation and must be resolved
+/// before an intent is retained or scheduled.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NexGenTypeRef {
+    pub pointer: u32,
+    pub array_index: u32,
+}
+
+/// Resolved production request. `kind` is deliberately retained as an opaque
+/// upstream discriminator until every RTTI/category variant is audited.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NexGenProductionPayload {
+    pub type_id: InternedId,
+    pub heap_type_index: u32,
+    pub kind: u8,
+    pub naval: bool,
+}
+
+impl NexGenProductionPayload {
+    pub fn resolve(
+        type_ref: NexGenTypeRef,
+        kind: u8,
+        naval: bool,
+        identities: &NexGenIdentityMap,
+    ) -> Option<Self> {
+        Some(Self {
+            type_id: identities.resolve_type(type_ref.pointer, type_ref.array_index)?,
+            heap_type_index: type_ref.array_index,
+            kind,
+            naval,
+        })
+    }
+}
+
+/// Resolved building-placement request. Coordinates are converted from
+/// NexGen's fixed-point world units only after type identity is validated.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NexGenPlacementPayload {
+    pub type_id: InternedId,
+    pub cell_x: u16,
+    pub cell_y: u16,
+}
+
+impl NexGenPlacementPayload {
+    pub fn resolve(
+        type_pointer: u32,
+        world_x: i32,
+        world_y: i32,
+        identities: &NexGenIdentityMap,
+    ) -> Option<Self> {
+        Some(Self {
+            type_id: identities.resolve_type_pointer(type_pointer)?,
+            cell_x: nexgen_world_coord_to_cell(world_x)?,
+            cell_y: nexgen_world_coord_to_cell(world_y)?,
+        })
+    }
+}
+
+/// Delivery identifies the exact completed product type; it must not be
+/// reduced to a category-only `PlaceProducedMobile` command.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NexGenDeliveryPayload {
+    pub type_id: InternedId,
+}
+
+impl NexGenDeliveryPayload {
+    pub fn resolve(type_pointer: u32, identities: &NexGenIdentityMap) -> Option<Self> {
+        Some(Self {
+            type_id: identities.resolve_type_pointer(type_pointer)?,
+        })
+    }
+}
+
 /// Errors while building the identity table for one NexGen observation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NexGenIdentityMapError {
@@ -289,6 +363,14 @@ impl NexGenIdentityMap {
         self.type_pointer_by_index
             .insert(upstream_array_index, upstream_pointer);
         Ok(())
+    }
+
+    /// Resolve a type pointer against this observation's identity table.
+    /// Use the pointer+index form whenever the payload carries both fields.
+    pub fn resolve_type_pointer(&self, upstream_pointer: u32) -> Option<InternedId> {
+        self.type_by_pointer
+            .get(&upstream_pointer)
+            .map(|(_, stable_id)| *stable_id)
     }
 
     pub fn resolve_type(
@@ -432,6 +514,62 @@ mod tests {
         assert!(!NexGenMissionKind::InternalReceipt.is_engine_order());
         assert!(!NexGenMissionKind::OreEscapeEnd.is_engine_order());
         assert_eq!(NexGenMissionKind::try_from(0x7c), Err(0x7c));
+    }
+
+    #[test]
+    fn production_payload_requires_matching_type_pointer_and_array_index() {
+        let mut identities = NexGenIdentityMap::default();
+        let type_id = InternedId::from_index(19);
+        identities.register_type(0x4000, 11, type_id).unwrap();
+
+        assert_eq!(
+            NexGenProductionPayload::resolve(
+                NexGenTypeRef { pointer: 0x4000, array_index: 11 },
+                3,
+                true,
+                &identities,
+            ),
+            Some(NexGenProductionPayload {
+                type_id,
+                heap_type_index: 11,
+                kind: 3,
+                naval: true,
+            })
+        );
+        assert_eq!(
+            NexGenProductionPayload::resolve(
+                NexGenTypeRef { pointer: 0x4000, array_index: 12 },
+                3,
+                true,
+                &identities,
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn placement_and_delivery_resolve_exact_type_identity() {
+        let mut identities = NexGenIdentityMap::default();
+        let type_id = InternedId::from_index(23);
+        identities.register_type(0x5000, 7, type_id).unwrap();
+
+        assert_eq!(
+            NexGenPlacementPayload::resolve(0x5000, 512, 768, &identities),
+            Some(NexGenPlacementPayload { type_id, cell_x: 2, cell_y: 3 })
+        );
+        assert_eq!(
+            NexGenPlacementPayload::resolve(0x5000, -1, 768, &identities),
+            None
+        );
+        assert_eq!(
+            NexGenPlacementPayload::resolve(0x6000, 512, 768, &identities),
+            None
+        );
+        assert_eq!(
+            NexGenDeliveryPayload::resolve(0x5000, &identities),
+            Some(NexGenDeliveryPayload { type_id })
+        );
+        assert_eq!(NexGenDeliveryPayload::resolve(0x6000, &identities), None);
     }
 
     #[test]
