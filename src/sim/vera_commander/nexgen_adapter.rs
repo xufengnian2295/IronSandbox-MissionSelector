@@ -199,6 +199,17 @@ impl TryFrom<i32> for NexGenControlledMoveMarker {
     }
 }
 
+/// Actor classes accepted by specialized NexGen mission handlers. The
+/// host adapter must validate these against its current observation before
+/// translating the request into a native command.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NexGenActorConstraint {
+    Any,
+    ControlledCombatUnit,
+    Infantry,
+    DeployerInfantry,
+}
+
 /// Lossless, identity-checked envelope for mission families that the basic
 /// actor/target/cell payload cannot safely represent. The auxiliary identity
 /// remains opaque because its meaning depends on the marker/protocol.
@@ -209,6 +220,7 @@ pub struct NexGenExtendedMissionPayload {
     pub target_id: Option<u64>,
     pub cell: Option<(u16, u16)>,
     pub marker: Option<NexGenControlledMoveMarker>,
+    pub actor_constraint: NexGenActorConstraint,
     /// Some(false) means sentry auto-acquisition; Some(true) means hold fire.
     /// None is used by mission families outside the sentry protocol.
     pub sentry_hold_fire: Option<bool>,
@@ -234,6 +246,14 @@ impl NexGenExtendedMissionPayload {
         }
 
         let actor_id = identities.resolve_entity(actor_pointer, actor_unique_id)?;
+        let actor_constraint = match kind {
+            NexGenMissionKind::ControlledAttack => NexGenActorConstraint::ControlledCombatUnit,
+            NexGenMissionKind::PressureAdvance | NexGenMissionKind::Sentry => {
+                NexGenActorConstraint::Infantry
+            }
+            NexGenMissionKind::RadiationAttack => NexGenActorConstraint::DeployerInfantry,
+            _ => NexGenActorConstraint::Any,
+        };
         let sentry_protocol = matches!(
             kind,
             NexGenMissionKind::PressureAdvance | NexGenMissionKind::Sentry
@@ -312,6 +332,7 @@ impl NexGenExtendedMissionPayload {
             target_id,
             cell,
             marker,
+            actor_constraint,
             sentry_hold_fire,
             auxiliary_unique_id,
         })
@@ -1043,6 +1064,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(pressure_hold.cell, Some((2, 3)));
+        assert_eq!(pressure_hold.actor_constraint, NexGenActorConstraint::Infantry);
         assert_eq!(pressure_hold.sentry_hold_fire, Some(true));
 
         let pressure_auto = NexGenExtendedMissionPayload::resolve(
@@ -1083,6 +1105,16 @@ mod tests {
             )
             .is_none()
         );
+
+        let radiation = NexGenExtendedMissionPayload::resolve(
+            0x1000, 11, 0x7d, 0, 0, 1024, 1280, 0, 0, &identities,
+        )
+        .unwrap();
+        assert_eq!(
+            radiation.actor_constraint,
+            NexGenActorConstraint::DeployerInfantry
+        );
+        assert_eq!(radiation.cell, Some((4, 5)));
     }
 
     #[test]
