@@ -246,7 +246,7 @@ impl NexGenExtendedMissionPayload {
                     _ => return None,
                 }
             } else {
-                if target_unique_id == 0 || target_unique_id == 0x5146 {
+                if target_unique_id == 0 {
                     return None;
                 }
                 Some(false)
