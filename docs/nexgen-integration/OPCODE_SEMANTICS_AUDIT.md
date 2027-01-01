@@ -1,0 +1,64 @@
+# NexGen Opcode Semantics Audit
+
+This document records semantics verified against the upstream Rust planner and bridge source. It is an adapter contract aid, not a claim that NexGen opcodes are SteelSandbox engine commands.
+
+## Core rule
+
+`Order.op` identifies a NexGen bridge operation. It is not a native RA2/SteelSandbox command ID. Decode the full operation-specific tuple before constructing any host command. Preserve receipt identity separately. Never forward the raw opcode or pointer payload to the simulation command layer.
+
+## Verified operations
+
+| op | Verified meaning | Identity / payload observations | Adapter status |
+|---:|---|---|---|
+| 1 | Factory production request | `target` is an ObjectTypeClass pointer; `kind` is the type RTTI/category; `heap` is the type array index; `flag` carries the naval discriminator. `Order::factory` constructs this tuple. | Semantics known; must resolve type by pointer + array index + category/naval before native queue command. |
+| 2 | Building placement request | `target` is the building type pointer; `x/y` are world coordinates in 1/256-cell units. Layout receipt tracking is keyed by target and offered position. | Semantics known; placement must revalidate type, owner and cell. |
+| 3 | Deploy/posture request | `actor` is object pointer, `heap` is object UniqueId. `kind=0` is used for vehicle/MCV posture; infantry uses `kind=1` deployed and `kind=2` undeployed. | Semantics known; map to explicit desired state, never a blind toggle. |
+| 4 | Factory product delivery | `target` is the product type pointer. The Brain tracks offered/accepted product identity separately and matches the receipt by type and frame. | Semantics known; do not interpret target as an object pointer. |
+| 5 | Building sale / building utility family | `kind=0`: sale request (actor + UniqueId in x); `kind=1`: redundant-building sale (actor + UniqueId in x, with layout sale tracking); `kind=2`: defense idle request (actor + UniqueId in x, health in y). | Partial. Kind 0/1 sale semantics are verified. Kind 2 is a distinct utility request; do not map it to sale. |
+| 7 | Unit mission / tactical order | `actor` + `heap` identify unit pointer + UniqueId. Mission kind and optional target pointer/UniqueId or fixed-point coordinates define the action. | See mission-kind table below; each subtype needs its own validation. |
+| 8 | Cancel a specific production item | Built from factory/type metadata, then `actor` is the produced object pointer and `x` is that product's UniqueId. Used by the rescue/spending recovery path. | Semantics known; only cancel the exact live product identity and matching house/session. |
+| 9 | Special ability family | `kind=1` is a charge-backed superweapon utility; `kind=2` is Chronosphere teleport, with source in x/y and packed destination in z. Kinds 3/4 participate in a separate Chrono carrier protocol guarded by a capability bit. | Partial. Kinds 1/2 understood; 3/4 are protocol-specific and must not be treated as ordinary special attacks. |
+
+## op=7 mission kinds verified in dispatch
+
+| kind | Meaning / construction |
+|---:|---|
+| 1 | Attack a validated target. |
+| 2 | Move to a validated coordinate. |
+| 7 | Fighter return, using target identity metadata. |
+| 10 | Harvest. |
+| 13 | Hold / idle. |
+| 29 | Attack-move. |
+| 0x76 | Stationary attack. |
+| 0x77 | Controlled coordinate move; may carry the guarded yard-exit extension. |
+| 0x78 | Controlled attack. |
+| 0x79 | Pressure / advance mission. |
+| 0x7A | Sentry; may include an aimed target. |
+| 0x7B | Focused building attack. |
+| 0x7D | Radiation attack at a validated cycle coordinate. |
+| 0x7E | Internal/receipt-special mission; not a normal engine order. |
+| 0x7F | `ORE_ESCAPE_END`, a conditional handoff marker, explicitly not an engine mission. |
+
+For `kind=0x77`, `z=YARD_EXIT` is accepted only with the additional source-yard and unit identity fields. This is a guarded extension, not a general-purpose move flag. The `ORE_ESCAPE_END` marker likewise must be consumed as adapter/runtime control flow and never emitted as a game mission.
+
+## Evidence locations in upstream source
+
+- `bot/rust/src/bridge.rs`: `Order`, `Order::factory`, `Order::posture`, `Order::unit`, payload layout, yard-exit and escape constants.
+- `bot/rust/src/brain/dispatch.rs`: tactical mission construction and per-kind order emission.
+- `bot/rust/src/brain/production.rs`: production requests resolved through `order.target` as a type pointer.
+- `bot/rust/src/brain/expansion.rs`: MCV deploy operation and deploy receipt tracking.
+- `bot/rust/src/brain/layout.rs`: placement request and receipt tracking.
+- `bot/rust/src/brain/delivery.rs`: product delivery tracking by type pointer.
+- `bot/rust/src/brain/strategy.rs`: cancellation of a specific product by pointer + UniqueId.
+- `bot/rust/src/brain/defenses.rs`: `op=5, kind=2` defense utility request.
+- `bot/rust/src/brain/chrono.rs` and `bot/rust/src/special.rs`: Chronosphere and superweapon operations.
+
+## Safety requirements for the SteelSandbox adapter
+
+1. Rebuild pointer-to-stable-ID maps from each observation; never persist upstream pointers.
+2. Resolve entity, house and type identities exactly, including all secondary keys.
+3. Validate ownership, liveness, object category, target category, and current command legality immediately before emitting a native command.
+4. Convert fixed-point coordinates explicitly; do not confuse world coordinates with cell coordinates.
+5. Translate desired posture into an explicit state command.
+6. Treat opcodes with incomplete semantics as unsupported and reject them safely.
+7. Keep NexGen receipt bookkeeping separate from native command acceptance; a locally queued command is not proof that the engine applied it.
