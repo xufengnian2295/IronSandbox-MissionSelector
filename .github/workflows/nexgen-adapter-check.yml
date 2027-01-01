@@ -5,6 +5,11 @@ on:
     branches:
       - feature/nexgen-ai-replacement
     paths:
+      - "src/sim/base/commander_state.rs"
+      - "src/sim/house_state.rs"
+      - "src/sim/scenario_bootstrap/launch_houses.rs"
+      - "src/sim/cheats.rs"
+      - "src/sim/world/world_hash.rs"
       - "src/sim/vera_commander/**"
       - ".github/workflows/nexgen-adapter-check.yml"
   workflow_dispatch:
@@ -26,7 +31,14 @@ jobs:
           components: rustfmt
 
       - name: Check formatting
-        run: rustfmt --check --edition 2024 src/sim/vera_commander/nexgen_adapter.rs
+        run: >-
+          rustfmt --check --edition 2024
+          src/sim/base/commander_state.rs
+          src/sim/house_state.rs
+          src/sim/scenario_bootstrap/launch_houses.rs
+          src/sim/cheats.rs
+          src/sim/world/world_hash.rs
+          src/sim/vera_commander/nexgen_adapter.rs
 
       - name: Run NexGen adapter tests
         run: cargo test -p vera20k-sim-commander --lib nexgen_adapter::tests
