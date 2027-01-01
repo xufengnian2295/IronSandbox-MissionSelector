@@ -381,7 +381,10 @@ pub enum NexGenSpecialPayload {
     /// kind=0: stage 0 disables the task; stages 1 and 2 publish its target.
     IronTask { stage: u8, goal: Option<(u16, u16)> },
     /// kind=1: fire a ready reconnaissance or paradrop superweapon.
-    TargetedSuperweapon { super_index: u32, target_cell: (u16, u16) },
+    TargetedSuperweapon {
+        super_index: u32,
+        target_cell: (u16, u16),
+    },
     /// kind=2: paired Chronosphere source and destination.
     ChronosphereShift {
         super_index: u32,
@@ -1183,16 +1186,7 @@ mod tests {
         assert!(NexGenSpecialPayload::resolve(1, 6, 0, 0, 512, 768, 1, &identities).is_none());
 
         assert_eq!(
-            NexGenSpecialPayload::resolve(
-                2,
-                7,
-                0,
-                0,
-                512,
-                768,
-                3 | (4 << 16),
-                &identities,
-            ),
+            NexGenSpecialPayload::resolve(2, 7, 0, 0, 512, 768, 3 | (4 << 16), &identities,),
             Some(NexGenSpecialPayload::ChronosphereShift {
                 super_index: 7,
                 source_cell: (2, 3),
@@ -1227,16 +1221,7 @@ mod tests {
             })
         );
         assert_eq!(
-            NexGenSpecialPayload::resolve(
-                4,
-                11,
-                0,
-                0,
-                120,
-                3 | (4 << 16),
-                22,
-                &identities,
-            ),
+            NexGenSpecialPayload::resolve(4, 11, 0, 0, 120, 3 | (4 << 16), 22, &identities,),
             Some(NexGenSpecialPayload::EndChronoCarrier {
                 carrier_id: 101,
                 passenger_id: 202,
@@ -1244,18 +1229,27 @@ mod tests {
                 destination_cell: (3, 4),
             })
         );
-        assert!(NexGenSpecialPayload::resolve(
-            3, 11, 0x1000, 0, 120, 3 | (4 << 16), 22, &identities
-        )
-        .is_none());
-        assert!(NexGenSpecialPayload::resolve(
-            3, 12, 0x1000, 0x2000, 120, 3 | (4 << 16), 22, &identities
-        )
-        .is_none());
-        assert!(NexGenSpecialPayload::resolve(
-            4, 11, 0, 0, 120, 3 | (4 << 16), 23, &identities
-        )
-        .is_none());
+        assert!(
+            NexGenSpecialPayload::resolve(3, 11, 0x1000, 0, 120, 3 | (4 << 16), 22, &identities)
+                .is_none()
+        );
+        assert!(
+            NexGenSpecialPayload::resolve(
+                3,
+                12,
+                0x1000,
+                0x2000,
+                120,
+                3 | (4 << 16),
+                22,
+                &identities
+            )
+            .is_none()
+        );
+        assert!(
+            NexGenSpecialPayload::resolve(4, 11, 0, 0, 120, 3 | (4 << 16), 23, &identities)
+                .is_none()
+        );
     }
 
     #[test]
