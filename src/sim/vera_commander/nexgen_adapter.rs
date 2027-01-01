@@ -75,6 +75,80 @@ pub fn nexgen_world_coord_to_cell(value: i32) -> Option<u16> {
     u16::try_from(value / 256).ok()
 }
 
+/// NexGen op=5 sale eligibility modes. All three modes still request a sale;
+/// the mode only changes the guard that must pass before the sale is issued.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NexGenSaleGuard {
+    Ordinary,
+    RedundantPair,
+    IdleBuilding,
+}
+
+impl TryFrom<u8> for NexGenSaleGuard {
+    type Error = u8;
+
+    fn try_from(value: u8) -> Result<Self, Self::Error> {
+        match value {
+            0 => Ok(Self::Ordinary),
+            1 => Ok(Self::RedundantPair),
+            2 => Ok(Self::IdleBuilding),
+            other => Err(other),
+        }
+    }
+}
+
+/// Known NexGen op=7 mission kinds. The final two values are protocol/control
+/// markers, not ordinary game missions; adapters must consume them internally.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NexGenMissionKind {
+    AttackTarget,
+    MoveToCell,
+    FighterReturn,
+    Harvest,
+    Hold,
+    AttackMove,
+    StationaryAttack,
+    ControlledMove,
+    ControlledAttack,
+    PressureAdvance,
+    Sentry,
+    FocusBuilding,
+    RadiationAttack,
+    InternalReceipt,
+    OreEscapeEnd,
+}
+
+impl NexGenMissionKind {
+    pub const fn is_engine_order(self) -> bool {
+        !matches!(self, Self::InternalReceipt | Self::OreEscapeEnd)
+    }
+}
+
+impl TryFrom<u8> for NexGenMissionKind {
+    type Error = u8;
+
+    fn try_from(value: u8) -> Result<Self, Self::Error> {
+        match value {
+            1 => Ok(Self::AttackTarget),
+            2 => Ok(Self::MoveToCell),
+            7 => Ok(Self::FighterReturn),
+            10 => Ok(Self::Harvest),
+            13 => Ok(Self::Hold),
+            29 => Ok(Self::AttackMove),
+            0x76 => Ok(Self::StationaryAttack),
+            0x77 => Ok(Self::ControlledMove),
+            0x78 => Ok(Self::ControlledAttack),
+            0x79 => Ok(Self::PressureAdvance),
+            0x7a => Ok(Self::Sentry),
+            0x7b => Ok(Self::FocusBuilding),
+            0x7d => Ok(Self::RadiationAttack),
+            0x7e => Ok(Self::InternalReceipt),
+            0x7f => Ok(Self::OreEscapeEnd),
+            other => Err(other),
+        }
+    }
+}
+
 /// Errors while building the identity table for one NexGen observation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NexGenIdentityMapError {
@@ -316,6 +390,27 @@ mod tests {
         assert_eq!(nexgen_world_coord_to_cell(65_535 * 256), Some(u16::MAX));
         assert_eq!(nexgen_world_coord_to_cell(-1), None);
         assert_eq!(nexgen_world_coord_to_cell(65_536 * 256), None);
+    }
+
+    #[test]
+    fn sale_guard_decoder_preserves_all_verified_sale_variants() {
+        assert_eq!(NexGenSaleGuard::try_from(0), Ok(NexGenSaleGuard::Ordinary));
+        assert_eq!(NexGenSaleGuard::try_from(1), Ok(NexGenSaleGuard::RedundantPair));
+        assert_eq!(NexGenSaleGuard::try_from(2), Ok(NexGenSaleGuard::IdleBuilding));
+        assert_eq!(NexGenSaleGuard::try_from(3), Err(3));
+    }
+
+    #[test]
+    fn mission_decoder_distinguishes_engine_orders_from_control_markers() {
+        assert_eq!(NexGenMissionKind::try_from(1), Ok(NexGenMissionKind::AttackTarget));
+        assert_eq!(NexGenMissionKind::try_from(0x77), Ok(NexGenMissionKind::ControlledMove));
+        assert_eq!(NexGenMissionKind::try_from(0x7d), Ok(NexGenMissionKind::RadiationAttack));
+        assert_eq!(NexGenMissionKind::try_from(0x7e), Ok(NexGenMissionKind::InternalReceipt));
+        assert_eq!(NexGenMissionKind::try_from(0x7f), Ok(NexGenMissionKind::OreEscapeEnd));
+        assert!(NexGenMissionKind::Hold.is_engine_order());
+        assert!(!NexGenMissionKind::InternalReceipt.is_engine_order());
+        assert!(!NexGenMissionKind::OreEscapeEnd.is_engine_order());
+        assert_eq!(NexGenMissionKind::try_from(0x7c), Err(0x7c));
     }
 
     #[test]
