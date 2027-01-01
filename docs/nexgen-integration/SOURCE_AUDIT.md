@@ -67,3 +67,17 @@ Do not store arbitrary serialized bytes and call the problem solved unless the s
 ## Scope guard
 
 This audit does not claim that NexGen has been integrated, that any gameplay code has changed, or that the branch has compiled. The only code path identified for the helper requirement is the newly created helper house. Existing campaign enemies remain out of scope.
+
+
+## 7. NexGen state separation confirmed from source
+
+The upstream `bot/rust/src/brain.rs` currently declares `Brain` with `#[derive(Default)]` only. It is not a serde snapshot type. It mixes behavior-affecting state with derived/runtime data, including:
+
+- Potentially persistent decision state: task and operation books, deliveries, production acknowledgements, enemy reading/memory, timers, opening/expansion progress, reaction/dispatch state, cash/power models, and deterministic building-draw state.
+- Derived or rebuildable data: route samples/revisions, map-origin caches, active policy/workbook handles, per-frame admission/index caches, and pointers into the current game snapshot.
+
+The same source defines `Snap<'a>` as a borrowed view over `World`, `GameState`, intel, ore, and object references. It is not a state object that can be retained across frames. `World` itself owns extensive map/specification/navigation caches and is built from game/config data.
+
+**Required refactor:** split the upstream runtime into (a) a serializable, versioned per-house `BrainState`, (b) a per-match/per-map derived `World` cache that can be rebuilt, and (c) a per-think borrowed snapshot. The persistent state must be keyed to a stable house identity rather than only NexGen's native seat/pointer pair. Before the full conversion, inventory every `Brain` field and classify it as persistent, rebuildable, or transient; do not assume that all maps or timers can safely be reset.
+
+The existing VERA `CommanderState` demonstrates the engine's required persistence contract: it derives `Serialize`, `Deserialize`, `Hash`, and equality, and is stored on `HouseState`. NexGen needs an equivalent deterministic contract, not merely an in-memory `HashMap<house, Brain>`.
