@@ -177,6 +177,123 @@ impl TryFrom<u8> for NexGenMissionKind {
     }
 }
 
+/// Metadata markers carried by NexGen's controlled-move (0x77) mission.
+/// These values occupy coord_z in the upstream command slot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NexGenControlledMoveMarker {
+    Ordinary,
+    YardExit,
+    ProtectedHold,
+}
+
+impl TryFrom<i32> for NexGenControlledMoveMarker {
+    type Error = i32;
+
+    fn try_from(value: i32) -> Result<Self, Self::Error> {
+        match value {
+            0 => Ok(Self::Ordinary),
+            0x4558_4954 => Ok(Self::YardExit),
+            0x484F_4C44 => Ok(Self::ProtectedHold),
+            other => Err(other),
+        }
+    }
+}
+
+/// Lossless, identity-checked envelope for mission families that the basic
+/// actor/target/cell payload cannot safely represent. The auxiliary identity
+/// remains opaque because its meaning depends on the marker/protocol.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NexGenExtendedMissionPayload {
+    pub actor_id: u64,
+    pub kind: NexGenMissionKind,
+    pub target_id: Option<u64>,
+    pub cell: Option<(u16, u16)>,
+    pub marker: Option<NexGenControlledMoveMarker>,
+    pub auxiliary_unique_id: u32,
+}
+
+impl NexGenExtendedMissionPayload {
+    pub fn resolve(
+        actor_pointer: u32,
+        actor_unique_id: u32,
+        kind: u8,
+        target_pointer: u32,
+        target_unique_id: u32,
+        world_x: i32,
+        world_y: i32,
+        coord_z: i32,
+        auxiliary_unique_id: u32,
+        identities: &NexGenIdentityMap,
+    ) -> Option<Self> {
+        let kind = NexGenMissionKind::try_from(kind).ok()?;
+        if !kind.requires_extended_metadata() && !kind.uses_special_protocol() {
+            return None;
+        }
+
+        let actor_id = identities.resolve_entity(actor_pointer, actor_unique_id)?;
+        let target_id = if target_pointer == 0 {
+            if target_unique_id != 0 {
+                return None;
+            }
+            None
+        } else {
+            Some(identities.resolve_entity(target_pointer, target_unique_id)?)
+        };
+
+        let needs_cell = matches!(
+            kind,
+            NexGenMissionKind::ControlledMove
+                | NexGenMissionKind::PressureAdvance
+                | NexGenMissionKind::RadiationAttack
+        );
+        let cell = if needs_cell {
+            Some((
+                nexgen_world_coord_to_cell(world_x)?,
+                nexgen_world_coord_to_cell(world_y)?,
+            ))
+        } else {
+            None
+        };
+
+        let marker = if kind.requires_extended_metadata() {
+            Some(NexGenControlledMoveMarker::try_from(coord_z).ok()?)
+        } else {
+            None
+        };
+
+        // Yard exit carries the source facility UniqueID in the auxiliary
+        // field, not a target pointer. Require it to be present.
+        if marker == Some(NexGenControlledMoveMarker::YardExit)
+            && (target_pointer != 0 || auxiliary_unique_id == 0)
+        {
+            return None;
+        }
+
+        // These protocols have different target contracts. Controlled attack
+        // requires a live identity; sentry may be targetless; pressure and
+        // radiation are coordinate-driven.
+        if kind == NexGenMissionKind::ControlledAttack && target_id.is_none() {
+            return None;
+        }
+        if matches!(
+            kind,
+            NexGenMissionKind::PressureAdvance | NexGenMissionKind::RadiationAttack
+        ) && target_id.is_some()
+        {
+            return None;
+        }
+
+        Some(Self {
+            actor_id,
+            kind,
+            target_id,
+            cell,
+            marker,
+            auxiliary_unique_id,
+        })
+    }
+}
+
 /// A type identity supplied by the upstream process. The pointer and array
 /// index are valid only for the current observation and must be resolved
 /// before an intent is retained or scheduled.
@@ -830,6 +947,36 @@ mod tests {
             ),
             None
         );
+    }
+
+    #[test]
+    fn controlled_move_extension_preserves_marker_and_auxiliary_identity() {
+        let mut identities = NexGenIdentityMap::default();
+        identities.register_entity(0x1000, 11, 101).unwrap();
+        identities.register_entity(0x3000, 33, 303).unwrap();
+
+        let yard_exit = NexGenExtendedMissionPayload::resolve(
+            0x1000, 11, 0x77, 0, 0, 512, 768, 0x4558_4954, 33, &identities,
+        )
+        .unwrap();
+        assert_eq!(yard_exit.actor_id, 101);
+        assert_eq!(yard_exit.cell, Some((2, 3)));
+        assert_eq!(yard_exit.marker, Some(NexGenControlledMoveMarker::YardExit));
+        assert_eq!(yard_exit.auxiliary_unique_id, 33);
+
+        let protected_hold = NexGenExtendedMissionPayload::resolve(
+            0x1000, 11, 0x77, 0, 0, 512, 768, 0x484F_4C44, 0, &identities,
+        )
+        .unwrap();
+        assert_eq!(
+            protected_hold.marker,
+            Some(NexGenControlledMoveMarker::ProtectedHold)
+        );
+
+        assert!(NexGenExtendedMissionPayload::resolve(
+            0x1000, 11, 0x77, 0, 0, 512, 768, 0x4558_4954, 0, &identities,
+        )
+        .is_none());
     }
 
     #[test]
