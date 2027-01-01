@@ -842,7 +842,15 @@ mod tests {
             })
         );
         assert_eq!(
-            NexGenMissionPayload::resolve(0x1100, 11, 0x7f, 0, 0, 0, 0, &identities,),
+            NexGenMissionPayload::resolve(0x1100, 11, 0x76, 0x2200, 23, 0, 0, &identities),
+            None
+        );
+        assert_eq!(
+            NexGenMissionPayload::resolve(0x1100, 11, 0x76, 0, 0, 0, 0, &identities),
+            None
+        );
+        assert_eq!(
+            NexGenMissionPayload::resolve(0x1100, 11, 0x7f, 0, 0, 0, 0, &identities),
             None
         );
     }
