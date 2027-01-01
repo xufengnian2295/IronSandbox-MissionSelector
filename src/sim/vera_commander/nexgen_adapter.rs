@@ -119,8 +119,39 @@ pub enum NexGenMissionKind {
 }
 
 impl NexGenMissionKind {
+    /// True only for mission kinds whose complete semantics fit the ordinary
+    /// actor/target/cell payload. Extended and specialized protocols must be
+    /// decoded by their own adapters before any native command is emitted.
     pub const fn is_engine_order(self) -> bool {
-        !matches!(self, Self::InternalReceipt | Self::OreEscapeEnd)
+        matches!(
+            self,
+            Self::AttackTarget
+                | Self::MoveToCell
+                | Self::FighterReturn
+                | Self::Harvest
+                | Self::Hold
+                | Self::AttackMove
+                | Self::StationaryAttack
+                | Self::FocusBuilding
+        )
+    }
+
+    /// These mission kinds are handled by dedicated upstream control paths,
+    /// not by the generic engine mission dispatcher.
+    pub const fn uses_special_protocol(self) -> bool {
+        matches!(
+            self,
+            Self::ControlledAttack
+                | Self::PressureAdvance
+                | Self::Sentry
+                | Self::RadiationAttack
+        )
+    }
+
+    /// ControlledMove (0x77) can carry yard-exit and protected-hold metadata
+    /// in z/flag. The basic mission payload does not preserve those fields.
+    pub const fn requires_extended_metadata(self) -> bool {
+        matches!(self, Self::ControlledMove)
     }
 }
 
@@ -802,6 +833,34 @@ mod tests {
             ),
             None
         );
+    }
+
+    #[test]
+    fn specialized_and_extended_missions_are_not_generic_engine_orders() {
+        for kind in [
+            NexGenMissionKind::ControlledAttack,
+            NexGenMissionKind::PressureAdvance,
+            NexGenMissionKind::Sentry,
+            NexGenMissionKind::RadiationAttack,
+        ] {
+            assert!(kind.uses_special_protocol());
+            assert!(!kind.is_engine_order());
+        }
+
+        assert!(NexGenMissionKind::ControlledMove.requires_extended_metadata());
+        assert!(!NexGenMissionKind::ControlledMove.is_engine_order());
+
+        for kind in [
+            NexGenMissionKind::InternalReceipt,
+            NexGenMissionKind::OreEscapeEnd,
+        ] {
+            assert!(!kind.is_engine_order());
+            assert!(!kind.uses_special_protocol());
+            assert!(!kind.requires_extended_metadata());
+        }
+
+        assert!(NexGenMissionKind::AttackTarget.is_engine_order());
+        assert!(NexGenMissionKind::StationaryAttack.is_engine_order());
     }
 
     #[test]
