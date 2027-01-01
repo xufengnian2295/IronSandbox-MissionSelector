@@ -4,8 +4,6 @@
 // truth for tier names and handicap values; see the vendored-source plan in
 // docs/nexgen-integration/SOURCE_AUDIT.md.
 
-use crate::sim::house_state::HouseDifficulty;
-
 /// NexGen's workbook tier. Keep this distinct from VERA's `NextGen=` tuning
 /// flag: this enum selects the external NexGen policy set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -27,14 +25,23 @@ impl NexGenTier {
         }
     }
 
-    /// Map the engine's per-house difficulty without relying on enum
-    /// discriminants or converting through the lobby's native integer.
-    pub const fn from_house_difficulty(value: HouseDifficulty) -> Self {
+    /// Map the original lobby `HouseHandicaps/MultiN` value. NexGen captures
+    /// this slot setting before the native game normalizes its in-game AI
+    /// difficulty, so `HouseDifficulty` is not a reliable source of policy
+    /// tier once the match is running.
+    pub const fn from_lobby_handicap(value: usize) -> Option<Self> {
         match value {
-            HouseDifficulty::Hard => Self::Hard,
-            HouseDifficulty::Normal => Self::Normal,
-            HouseDifficulty::Easy => Self::Easy,
+            0 => Some(Self::Hard),
+            1 => Some(Self::Normal),
+            2 => Some(Self::Easy),
+            _ => None,
         }
+    }
+
+    /// Dynamically added co-op helpers have no original lobby slot. Preserve
+    /// the helper's existing hard-difficulty setup and use NexGen's Hard book.
+    pub const fn for_helper_ai() -> Self {
+        Self::Hard
     }
 
     /// Resolve one of NexGen's seven tier-specific policy workbooks.
@@ -133,19 +140,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn engine_difficulty_maps_to_the_matching_nexgen_tier() {
-        assert_eq!(
-            NexGenTier::from_house_difficulty(HouseDifficulty::Hard),
-            NexGenTier::Hard
-        );
-        assert_eq!(
-            NexGenTier::from_house_difficulty(HouseDifficulty::Normal),
-            NexGenTier::Normal
-        );
-        assert_eq!(
-            NexGenTier::from_house_difficulty(HouseDifficulty::Easy),
-            NexGenTier::Easy
-        );
+    fn lobby_handicap_maps_to_the_matching_nexgen_tier() {
+        assert_eq!(NexGenTier::from_lobby_handicap(0), Some(NexGenTier::Hard));
+        assert_eq!(NexGenTier::from_lobby_handicap(1), Some(NexGenTier::Normal));
+        assert_eq!(NexGenTier::from_lobby_handicap(2), Some(NexGenTier::Easy));
+        assert_eq!(NexGenTier::from_lobby_handicap(3), None);
+        assert_eq!(NexGenTier::for_helper_ai(), NexGenTier::Hard);
         assert_eq!(
             NexGenTier::ALL.map(NexGenTier::as_str),
             ["Hard", "Normal", "Easy"]
