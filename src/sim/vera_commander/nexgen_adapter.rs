@@ -107,6 +107,8 @@ pub enum NexGenMissionKind {
     Harvest,
     Hold,
     AttackMove,
+    OverloadAttack,
+    ParasiteAttack,
     StationaryAttack,
     ControlledMove,
     ControlledAttack,
@@ -131,7 +133,6 @@ impl NexGenMissionKind {
                 | Self::Harvest
                 | Self::Hold
                 | Self::AttackMove
-                | Self::StationaryAttack
                 | Self::FocusBuilding
         )
     }
@@ -141,7 +142,14 @@ impl NexGenMissionKind {
     pub const fn uses_special_protocol(self) -> bool {
         matches!(
             self,
-            Self::ControlledAttack | Self::PressureAdvance | Self::Sentry | Self::RadiationAttack
+            Self::OverloadAttack
+                | Self::ParasiteAttack
+                | Self::StationaryAttack
+                | Self::ControlledMove
+                | Self::ControlledAttack
+                | Self::PressureAdvance
+                | Self::Sentry
+                | Self::RadiationAttack
         )
     }
 
@@ -163,6 +171,8 @@ impl TryFrom<u8> for NexGenMissionKind {
             10 => Ok(Self::Harvest),
             13 => Ok(Self::Hold),
             29 => Ok(Self::AttackMove),
+            0x74 => Ok(Self::OverloadAttack),
+            0x75 => Ok(Self::ParasiteAttack),
             0x76 => Ok(Self::StationaryAttack),
             0x77 => Ok(Self::ControlledMove),
             0x78 => Ok(Self::ControlledAttack),
@@ -247,7 +257,10 @@ impl NexGenExtendedMissionPayload {
 
         let actor_id = identities.resolve_entity(actor_pointer, actor_unique_id)?;
         let actor_constraint = match kind {
-            NexGenMissionKind::ControlledAttack => NexGenActorConstraint::ControlledCombatUnit,
+            NexGenMissionKind::OverloadAttack
+            | NexGenMissionKind::ParasiteAttack
+            | NexGenMissionKind::StationaryAttack
+            | NexGenMissionKind::ControlledAttack => NexGenActorConstraint::ControlledCombatUnit,
             NexGenMissionKind::PressureAdvance | NexGenMissionKind::Sentry => {
                 NexGenActorConstraint::Infantry
             }
@@ -518,8 +531,10 @@ impl NexGenMissionPayload {
             kind,
             NexGenMissionKind::AttackTarget
                 | NexGenMissionKind::FighterReturn
-                | NexGenMissionKind::ControlledAttack
+                | NexGenMissionKind::OverloadAttack
+                | NexGenMissionKind::ParasiteAttack
                 | NexGenMissionKind::StationaryAttack
+                | NexGenMissionKind::ControlledAttack
                 | NexGenMissionKind::FocusBuilding
         );
         let optional_target = matches!(kind, NexGenMissionKind::Sentry);
@@ -1227,6 +1242,22 @@ mod tests {
             NexGenActorConstraint::DeployerInfantry
         );
         assert_eq!(radiation.cell, Some((4, 5)));
+    }
+
+    #[test]
+    fn controlled_combat_mission_family_is_classified_as_special_protocol() {
+        for (opcode, expected) in [
+            (0x74, NexGenMissionKind::OverloadAttack),
+            (0x75, NexGenMissionKind::ParasiteAttack),
+            (0x76, NexGenMissionKind::StationaryAttack),
+            (0x77, NexGenMissionKind::ControlledMove),
+            (0x78, NexGenMissionKind::ControlledAttack),
+        ] {
+            let kind = NexGenMissionKind::try_from(opcode).unwrap();
+            assert_eq!(kind, expected);
+            assert!(!kind.is_engine_order());
+            assert!(kind.uses_special_protocol());
+        }
     }
 
     #[test]
