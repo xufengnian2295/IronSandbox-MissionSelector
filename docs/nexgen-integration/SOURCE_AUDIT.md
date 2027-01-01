@@ -96,3 +96,13 @@ The entrypoint's live mode calls `live::play`, which connects to the game's WebS
 **Required extraction boundary:** preserve the original executable as an upstream-compatible target while introducing a library-facing decision API. Keep WebSocket transport, shared-memory ring operations, native DLL bindings, and upstream-specific process startup outside the engine-facing library. The engine adapter should supply equivalent snapshot data and receive typed plans/receipts without requiring the NexGen process or native extension to be running.
 
 A direct Cargo dependency on the current binary package, or importing only `brain.rs` while leaving its bridge/runtime assumptions intact, is not a valid integration.
+
+## 9. NexGen difficulty is captured from the original lobby handicap, not runtime HouseDifficulty
+
+The upstream `bot/rust/src/brain/difficulty.rs` explicitly binds each controlled computer house to its policy tier using `policy_books::lobby_tier(&self.cfg.spawn, h.array_index)`. That helper reads `[HouseHandicaps] Multi{array_index + 1}` from the original `spawn.ini`, then maps the values through `TIERS = ["Hard", "Normal", "Easy"]`.
+
+The upstream comment is explicit: the game-side AI level is normalized to Normal after NexGen has captured the lobby setting. Therefore, reading the current runtime `HouseDifficulty` as the NexGen policy tier would be incorrect in that runtime.
+
+The engine adapter now exposes `NexGenTier::from_lobby_handicap(usize)` with the upstream mapping (0 = Hard, 1 = Normal, 2 = Easy), rejects out-of-range values, and provides an explicit Hard tier for newly created co-op helpers, which have no original lobby slot and are currently created at Hard difficulty. The adapter tests cover these mappings.
+
+**Integration requirement:** preserve the original per-slot handicap when the skirmish scenario is bootstrapped, or parse and retain the original `spawn.ini` value before any normalization. Do not infer NexGen's three policy tiers from a later `HouseDifficulty` read. For helper houses, use the explicit helper tier rather than pretending they occupied a lobby slot.
