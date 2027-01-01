@@ -69,7 +69,7 @@ pub enum NexGenFactoryCategory {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NexGenHouseObservation {
     pub id: NexGenHouseId,
-    pub tier: super::nexgen_adapter::NexGenTier,
+    pub tier: Option<super::nexgen_adapter::NexGenTier>,
     pub credits: i64,
     pub defeated: bool,
     pub human: bool,
@@ -78,7 +78,7 @@ pub struct NexGenHouseObservation {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NexGenObjectObservation {
     pub id: NexGenObjectId,
-    pub owner: NexGenHouseId,
+    pub owner: Option<NexGenHouseId>,
     pub type_id: NexGenTypeId,
     pub category: NexGenObjectCategory,
     pub cell: Option<NexGenCell>,
@@ -155,11 +155,10 @@ impl NexGenWorldObservation {
             if !objects.insert(object.id) {
                 return Err(NexGenObservationError::DuplicateObject(object.id));
             }
-            if !houses.contains(&object.owner) {
-                return Err(NexGenObservationError::UnknownObjectOwner(
-                    object.id,
-                    object.owner,
-                ));
+            if let Some(owner) = object.owner
+                && !houses.contains(&owner)
+            {
+                return Err(NexGenObservationError::UnknownObjectOwner(object.id, owner));
             }
             if let Some(cell) = object.cell
                 && !cell.is_inside(self.map_width, self.map_height)
@@ -281,14 +280,14 @@ mod tests {
             map_height: 64,
             houses: vec![NexGenHouseObservation {
                 id: NexGenHouseId(1),
-                tier: super::super::nexgen_adapter::NexGenTier::Hard,
+                tier: Some(super::super::nexgen_adapter::NexGenTier::Hard),
                 credits: 5000,
                 defeated: false,
                 human: false,
             }],
             objects: vec![NexGenObjectObservation {
                 id: NexGenObjectId(10),
-                owner: NexGenHouseId(1),
+                owner: Some(NexGenHouseId(1)),
                 type_id: NexGenTypeId(100),
                 category: NexGenObjectCategory::Vehicle,
                 cell: Some(NexGenCell::new(8, 9)),
@@ -331,7 +330,7 @@ mod tests {
         );
 
         let mut world = observation();
-        world.objects[0].owner = NexGenHouseId(2);
+        world.objects[0].owner = Some(NexGenHouseId(2));
         assert_eq!(
             world.validate(),
             Err(NexGenObservationError::UnknownObjectOwner(
