@@ -242,6 +242,8 @@ pub struct NexGenExtendedMissionPayload {
     pub cell: Option<(u16, u16)>,
     pub marker: Option<NexGenControlledMoveMarker>,
     pub actor_constraint: NexGenActorConstraint,
+    /// Raw op=7 flag when no target pointer is present (yard identity / escape token).
+    pub auxiliary_value: u32,
     /// Some(false) means sentry auto-acquisition; Some(true) means hold fire.
     /// None is used by mission families outside the sentry protocol.
     pub sentry_hold_fire: Option<bool>,
@@ -1051,6 +1053,21 @@ mod tests {
         assert_eq!(yard_exit.cell, Some((2, 3)));
         assert_eq!(yard_exit.marker, Some(NexGenControlledMoveMarker::YardExit));
         assert_eq!(yard_exit.auxiliary_value, 33);
+
+        let ore_escape = NexGenExtendedMissionPayload::resolve(
+            0x1000,
+            11,
+            0x77,
+            0,
+            0x4000_0021,
+            512,
+            768,
+            0,
+            &identities,
+        )
+        .unwrap();
+        assert_eq!(ore_escape.marker, Some(NexGenControlledMoveMarker::Ordinary));
+        assert_eq!(ore_escape.auxiliary_value, 0x4000_0021);
 
         let protected_hold = NexGenExtendedMissionPayload::resolve(
             0x1000,
