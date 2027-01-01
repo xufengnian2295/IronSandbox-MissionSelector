@@ -4,45 +4,11 @@
 // truth for tier names and handicap values; see the vendored-source plan in
 // docs/nexgen-integration/SOURCE_AUDIT.md.
 
-/// NexGen's workbook tier. Keep this distinct from VERA's `NextGen=` tuning
-/// flag: this enum selects the external NexGen policy set.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum NexGenTier {
-    Hard,
-    Normal,
-    Easy,
-}
+pub use crate::sim::commander_state::NexGenTier;
 
 impl NexGenTier {
     /// The order used by NexGen's policy workbook loader.
     pub const ALL: [Self; 3] = [Self::Hard, Self::Normal, Self::Easy];
-
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Hard => "Hard",
-            Self::Normal => "Normal",
-            Self::Easy => "Easy",
-        }
-    }
-
-    /// Map the original lobby `HouseHandicaps/MultiN` value. NexGen captures
-    /// this slot setting before the native game normalizes its in-game AI
-    /// difficulty, so `HouseDifficulty` is not a reliable source of policy
-    /// tier once the match is running.
-    pub const fn from_lobby_handicap(value: usize) -> Option<Self> {
-        match value {
-            0 => Some(Self::Hard),
-            1 => Some(Self::Normal),
-            2 => Some(Self::Easy),
-            _ => None,
-        }
-    }
-
-    /// Dynamically added co-op helpers have no original lobby slot. Preserve
-    /// the helper's existing hard-difficulty setup and use NexGen's Hard book.
-    pub const fn for_helper_ai() -> Self {
-        Self::Hard
-    }
 
     /// Resolve one of NexGen's seven tier-specific policy workbooks.
     pub fn workbook_filename(self, book: NexGenPolicyBook) -> String {
