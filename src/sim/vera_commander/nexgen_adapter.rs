@@ -10,7 +10,6 @@ use crate::sim::intern::InternedId;
 
 pub use crate::sim::commander_state::{NexGenPolicyBook, NexGenTier};
 
-
 /// NexGen's native IPC command namespace. These values must never be cast to
 /// SteelSandbox's `Command` enum or replay discriminants.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -283,7 +282,6 @@ impl NexGenDifficultyRules {
 mod tests {
     use super::*;
 
-
     #[test]
     fn native_opcode_decoder_rejects_unknown_values() {
         assert_eq!(NexGenOpcode::try_from(1), Ok(NexGenOpcode::Produce));
@@ -295,9 +293,18 @@ mod tests {
 
     #[test]
     fn repair_control_is_an_explicit_desired_state() {
-        assert_eq!(NexGenRepairControl::try_from(-1), Ok(NexGenRepairControl::Toggle));
-        assert_eq!(NexGenRepairControl::try_from(0), Ok(NexGenRepairControl::Disable));
-        assert_eq!(NexGenRepairControl::try_from(1), Ok(NexGenRepairControl::Enable));
+        assert_eq!(
+            NexGenRepairControl::try_from(-1),
+            Ok(NexGenRepairControl::Toggle)
+        );
+        assert_eq!(
+            NexGenRepairControl::try_from(0),
+            Ok(NexGenRepairControl::Disable)
+        );
+        assert_eq!(
+            NexGenRepairControl::try_from(1),
+            Ok(NexGenRepairControl::Enable)
+        );
         assert_eq!(NexGenRepairControl::try_from(2), Err(2));
     }
 
