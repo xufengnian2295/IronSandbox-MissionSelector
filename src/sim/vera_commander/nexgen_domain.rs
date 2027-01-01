@@ -12,7 +12,19 @@ use std::collections::HashSet;
 
 macro_rules! stable_id {
     ($name:ident) => {
-        #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+        #[derive(
+            Clone,
+            Copy,
+            Debug,
+            Default,
+            PartialEq,
+            Eq,
+            PartialOrd,
+            Ord,
+            Hash,
+            Serialize,
+            Deserialize,
+        )]
         #[serde(transparent)]
         pub struct $name(pub u64);
 
@@ -169,8 +181,7 @@ impl NexGenWorldObservation {
 
         let mut factories = HashSet::with_capacity(self.factories.len());
         for factory in &self.factories {
-            if !factory.id.is_valid()
-                || factory.product.is_some_and(|product| !product.is_valid())
+            if !factory.id.is_valid() || factory.product.is_some_and(|product| !product.is_valid())
             {
                 return Err(NexGenObservationError::InvalidFactory(factory.id));
             }
