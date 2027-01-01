@@ -4,12 +4,159 @@
 // truth for tier names and handicap values; see the vendored-source plan in
 // docs/nexgen-integration/SOURCE_AUDIT.md.
 
-
 use std::collections::{HashMap, HashSet};
 
 use crate::sim::intern::InternedId;
 
 pub use crate::sim::commander_state::{NexGenPolicyBook, NexGenTier};
+
+/// Errors while building the identity table for one NexGen observation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NexGenIdentityMapError {
+    ZeroPointer,
+    ZeroObjectUniqueId,
+    DuplicatePointer,
+    DuplicateObjectUniqueId,
+    DuplicateStableEntityId,
+    DuplicateHousePointer,
+    DuplicateHouseArrayIndex,
+    DuplicateStableHouseId,
+    DuplicateTypePointer,
+    DuplicateTypeArrayIndex,
+    DuplicateStableTypeId,
+}
+
+/// Per-observation translation from NexGen's process-local identities to
+/// SteelSandbox stable IDs. Rebuild this table from each fresh observation;
+/// never retain raw pointers across ticks, saves, replays, or match changes.
+#[derive(Default)]
+pub struct NexGenIdentityMap {
+    entity_by_pointer: HashMap<u32, (u32, u64)>,
+    entity_pointer_by_uid: HashMap<u32, u32>,
+    stable_entity_ids: HashSet<u64>,
+    house_by_pointer: HashMap<u32, (i32, InternedId)>,
+    house_pointer_by_index: HashMap<i32, u32>,
+    stable_house_ids: HashSet<InternedId>,
+    type_by_pointer: HashMap<u32, (u32, InternedId)>,
+    type_pointer_by_index: HashMap<u32, u32>,
+    stable_type_ids: HashSet<InternedId>,
+}
+
+impl NexGenIdentityMap {
+    /// Both upstream object pointer and unique ID must match this snapshot.
+    pub fn register_entity(
+        &mut self,
+        upstream_pointer: u32,
+        upstream_unique_id: u32,
+        stable_entity_id: u64,
+    ) -> Result<(), NexGenIdentityMapError> {
+        if upstream_pointer == 0 {
+            return Err(NexGenIdentityMapError::ZeroPointer);
+        }
+        if upstream_unique_id == 0 {
+            return Err(NexGenIdentityMapError::ZeroObjectUniqueId);
+        }
+        if self.entity_by_pointer.contains_key(&upstream_pointer) {
+            return Err(NexGenIdentityMapError::DuplicatePointer);
+        }
+        if self.entity_pointer_by_uid.contains_key(&upstream_unique_id) {
+            return Err(NexGenIdentityMapError::DuplicateObjectUniqueId);
+        }
+        if !self.stable_entity_ids.insert(stable_entity_id) {
+            return Err(NexGenIdentityMapError::DuplicateStableEntityId);
+        }
+        self.entity_by_pointer
+            .insert(upstream_pointer, (upstream_unique_id, stable_entity_id));
+        self.entity_pointer_by_uid
+            .insert(upstream_unique_id, upstream_pointer);
+        Ok(())
+    }
+
+    pub fn resolve_entity(
+        &self,
+        upstream_pointer: u32,
+        upstream_unique_id: u32,
+    ) -> Option<u64> {
+        let (registered_uid, stable_id) = self.entity_by_pointer.get(&upstream_pointer)?;
+        (upstream_unique_id == *registered_uid
+            && self.entity_pointer_by_uid.get(&upstream_unique_id) == Some(&upstream_pointer))
+            .then_some(*stable_id)
+    }
+
+    /// Both upstream house pointer and array index must match this snapshot.
+    pub fn register_house(
+        &mut self,
+        upstream_pointer: u32,
+        upstream_array_index: i32,
+        stable_house_id: InternedId,
+    ) -> Result<(), NexGenIdentityMapError> {
+        if upstream_pointer == 0 {
+            return Err(NexGenIdentityMapError::ZeroPointer);
+        }
+        if self.house_by_pointer.contains_key(&upstream_pointer) {
+            return Err(NexGenIdentityMapError::DuplicateHousePointer);
+        }
+        if self.house_pointer_by_index.contains_key(&upstream_array_index) {
+            return Err(NexGenIdentityMapError::DuplicateHouseArrayIndex);
+        }
+        if !self.stable_house_ids.insert(stable_house_id) {
+            return Err(NexGenIdentityMapError::DuplicateStableHouseId);
+        }
+        self.house_by_pointer
+            .insert(upstream_pointer, (upstream_array_index, stable_house_id));
+        self.house_pointer_by_index
+            .insert(upstream_array_index, upstream_pointer);
+        Ok(())
+    }
+
+    pub fn resolve_house(
+        &self,
+        upstream_pointer: u32,
+        upstream_array_index: i32,
+    ) -> Option<InternedId> {
+        let (registered_index, stable_id) = self.house_by_pointer.get(&upstream_pointer)?;
+        (upstream_array_index == *registered_index
+            && self.house_pointer_by_index.get(&upstream_array_index) == Some(&upstream_pointer))
+            .then_some(*stable_id)
+    }
+
+    /// Both upstream type pointer and array index must match this snapshot.
+    pub fn register_type(
+        &mut self,
+        upstream_pointer: u32,
+        upstream_array_index: u32,
+        stable_type_id: InternedId,
+    ) -> Result<(), NexGenIdentityMapError> {
+        if upstream_pointer == 0 {
+            return Err(NexGenIdentityMapError::ZeroPointer);
+        }
+        if self.type_by_pointer.contains_key(&upstream_pointer) {
+            return Err(NexGenIdentityMapError::DuplicateTypePointer);
+        }
+        if self.type_pointer_by_index.contains_key(&upstream_array_index) {
+            return Err(NexGenIdentityMapError::DuplicateTypeArrayIndex);
+        }
+        if !self.stable_type_ids.insert(stable_type_id) {
+            return Err(NexGenIdentityMapError::DuplicateStableTypeId);
+        }
+        self.type_by_pointer
+            .insert(upstream_pointer, (upstream_array_index, stable_type_id));
+        self.type_pointer_by_index
+            .insert(upstream_array_index, upstream_pointer);
+        Ok(())
+    }
+
+    pub fn resolve_type(
+        &self,
+        upstream_pointer: u32,
+        upstream_array_index: u32,
+    ) -> Option<InternedId> {
+        let (registered_index, stable_id) = self.type_by_pointer.get(&upstream_pointer)?;
+        (upstream_array_index == *registered_index
+            && self.type_pointer_by_index.get(&upstream_array_index) == Some(&upstream_pointer))
+            .then_some(*stable_id)
+    }
+}
 
 /// The upstream NexGen.ini [Difficulty] values, represented separately from
 /// the policy tier. These values are descriptive until the engine-side
@@ -63,7 +210,6 @@ impl NexGenDifficultyRules {
 #[cfg(test)]
 mod tests {
     use super::*;
-
 
     #[test]
     fn identity_map_requires_the_exact_object_pointer_and_unique_id_pair() {
