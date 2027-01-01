@@ -232,8 +232,8 @@ pub enum NexGenActorConstraint {
 }
 
 /// Lossless, identity-checked envelope for mission families that the basic
-/// actor/target/cell payload cannot safely represent. The auxiliary identity
-/// remains opaque because its meaning depends on the marker/protocol.
+/// actor/target/cell payload cannot safely represent. The raw flag is retained
+/// when no target pointer is present because its meaning depends on the protocol.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NexGenExtendedMissionPayload {
     pub actor_id: u64,
@@ -247,7 +247,6 @@ pub struct NexGenExtendedMissionPayload {
     /// Some(false) means sentry auto-acquisition; Some(true) means hold fire.
     /// None is used by mission families outside the sentry protocol.
     pub sentry_hold_fire: Option<bool>,
-    pub auxiliary_value: u32,
 }
 
 impl NexGenExtendedMissionPayload {
