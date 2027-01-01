@@ -155,9 +155,13 @@ mod tests {
     #[test]
     fn all_seven_policy_books_resolve_to_the_upstream_filename_convention() {
         assert_eq!(NexGenPolicyBook::ALL.len(), 7);
+        let filenames: Vec<_> = NexGenPolicyBook::ALL
+            .map(|book| NexGenTier::Hard.workbook_filename(book))
+            .into_iter()
+            .collect();
         assert_eq!(
-            NexGenPolicyBook::ALL.map(|book| NexGenTier::Hard.workbook_filename(book)),
-            [
+            filenames,
+            vec![
                 "ModeSelect_Hard.xlsx",
                 "DevMode_Hard.xlsx",
                 "UnitScore_Hard.xlsx",
