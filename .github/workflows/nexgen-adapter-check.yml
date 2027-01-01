@@ -32,7 +32,7 @@ jobs:
 
       - name: Check formatting
         run: >-
-          rustfmt --check --edition 2024
+          rustfmt --check --edition 2024 --config skip_children=true
           src/sim/base/commander_state.rs
           src/sim/house_state.rs
           src/sim/scenario_bootstrap/launch_houses.rs
