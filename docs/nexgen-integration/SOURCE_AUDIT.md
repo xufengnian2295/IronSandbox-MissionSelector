@@ -103,6 +103,8 @@ The upstream `bot/rust/src/brain/difficulty.rs` explicitly binds each controlled
 
 The upstream comment is explicit: the game-side AI level is normalized to Normal after NexGen has captured the lobby setting. Therefore, reading the current runtime `HouseDifficulty` as the NexGen policy tier would be incorrect in that runtime.
 
-The engine adapter now exposes `NexGenTier::from_lobby_handicap(usize)` with the upstream mapping (0 = Hard, 1 = Normal, 2 = Easy), rejects out-of-range values, and provides an explicit Hard tier for newly created co-op helpers, which have no original lobby slot and are currently created at Hard difficulty. The adapter tests cover these mappings.
+The engine adapter exposes `NexGenTier::from_lobby_handicap(usize)` with the upstream mapping (0 = Hard, 1 = Normal, 2 = Easy), rejects out-of-range values, and provides an explicit Hard tier for newly created co-op helpers, which have no original lobby slot and are created at Hard difficulty. The mapping tests cover all three tiers and invalid input.
 
-**Integration requirement:** preserve the original per-slot handicap when the skirmish scenario is bootstrapped, or parse and retain the original `spawn.ini` value before any normalization. Do not infer NexGen's three policy tiers from a later `HouseDifficulty` read. For helper houses, use the explicit helper tier rather than pretending they occupied a lobby slot.
+In IronSandbox, the original slot choice is available as `LaunchSlot::difficulty` before `CompEasyBonus` adjusts the runtime difficulty. The launch path now captures `slot.difficulty.table_index()` for houses that actually seat a VERA commander. Newly deployed co-op helpers receive the explicit Hard tier. This avoids needing to reread a transient lobby file after the match has started.
+
+The tier is stored as an optional, serde-defaulted `HouseState` field, so older saves load without it. `world_hash::hash_houses` folds the tier under a versioned tag, ensuring peers and replays distinguish houses that use different NexGen policy books. This records routing metadata only; it does not yet execute NexGen decisions.
