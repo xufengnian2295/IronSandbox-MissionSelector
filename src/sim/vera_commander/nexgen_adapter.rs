@@ -76,15 +76,11 @@ impl NexGenIdentityMap {
         Ok(())
     }
 
-    pub fn resolve_entity(
-        &self,
-        upstream_pointer: u32,
-        upstream_unique_id: u32,
-    ) -> Option<u64> {
+    pub fn resolve_entity(&self, upstream_pointer: u32, upstream_unique_id: u32) -> Option<u64> {
         let (registered_uid, stable_id) = self.entity_by_pointer.get(&upstream_pointer)?;
         (upstream_unique_id == *registered_uid
             && self.entity_pointer_by_uid.get(&upstream_unique_id) == Some(&upstream_pointer))
-            .then_some(*stable_id)
+        .then_some(*stable_id)
     }
 
     /// Both upstream house pointer and array index must match this snapshot.
@@ -100,7 +96,10 @@ impl NexGenIdentityMap {
         if self.house_by_pointer.contains_key(&upstream_pointer) {
             return Err(NexGenIdentityMapError::DuplicateHousePointer);
         }
-        if self.house_pointer_by_index.contains_key(&upstream_array_index) {
+        if self
+            .house_pointer_by_index
+            .contains_key(&upstream_array_index)
+        {
             return Err(NexGenIdentityMapError::DuplicateHouseArrayIndex);
         }
         if !self.stable_house_ids.insert(stable_house_id) {
@@ -121,7 +120,7 @@ impl NexGenIdentityMap {
         let (registered_index, stable_id) = self.house_by_pointer.get(&upstream_pointer)?;
         (upstream_array_index == *registered_index
             && self.house_pointer_by_index.get(&upstream_array_index) == Some(&upstream_pointer))
-            .then_some(*stable_id)
+        .then_some(*stable_id)
     }
 
     /// Both upstream type pointer and array index must match this snapshot.
@@ -137,7 +136,10 @@ impl NexGenIdentityMap {
         if self.type_by_pointer.contains_key(&upstream_pointer) {
             return Err(NexGenIdentityMapError::DuplicateTypePointer);
         }
-        if self.type_pointer_by_index.contains_key(&upstream_array_index) {
+        if self
+            .type_pointer_by_index
+            .contains_key(&upstream_array_index)
+        {
             return Err(NexGenIdentityMapError::DuplicateTypeArrayIndex);
         }
         if !self.stable_type_ids.insert(stable_type_id) {
@@ -158,7 +160,7 @@ impl NexGenIdentityMap {
         let (registered_index, stable_id) = self.type_by_pointer.get(&upstream_pointer)?;
         (upstream_array_index == *registered_index
             && self.type_pointer_by_index.get(&upstream_array_index) == Some(&upstream_pointer))
-            .then_some(*stable_id)
+        .then_some(*stable_id)
     }
 }
 
