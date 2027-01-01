@@ -102,3 +102,26 @@ UI 继续显示「钢铁沙盒 AI」和原有三档，不额外增加一个 NexG
 - 不移植 NexGen 的原生 DLL、共享内存环或外部 WebSocket 控制器。
 - 不做心灵终结 MOD 专项适配。
 - 不先行修改完整游戏 UI 或引入新的 AI 选项。
+
+
+## 已核实的难度配置细节
+
+NexGen 的 `bot/rust/src/brain/difficulty.rs` 明确说明：游戏内原生 AI 难度会在大厅信息采集后被归一化；NexGen 自己按大厅座位选择策略表。其 `policy_books.rs` 定义：
+
+- `TIERS = ["Hard", "Normal", "Easy"]`（内部索引顺序为 Hard、Normal、Easy）。
+- 每档可读取 `ModeSelect`、`DevMode`、`UnitScore`、`CounterProduction`、`Maneuver`、`SpecialTasks`、`Defense` 七类工作簿。
+- 通过 `spawn.ini` 的 `[HouseHandicaps]` / `MultiN` 把电脑座位绑定到对应档位，再加载对应的 `*_Hard.xlsx`、`*_Normal.xlsx`、`*_Easy.xlsx`。
+
+`NexGen.ini [Difficulty]` 还定义了每档的外部经济/规则倍率：
+- Easy：初始资金 0.8、单位/建筑强度 0.75，其余列出的倍率为 1；不复制出兵、不跳科技。
+- Normal：初始资金、收入、建造速度、强度均为 1；不打折、不复制出兵、不跳科技。
+- Hard：资金/收入/建造速度/强度为 1，但折扣为 0，开启复制出兵和无视科技树。
+
+移植时不能把这些规则倍率原样照搬成钢铁沙盒的作弊开关。应先区分“策略档位”（七类工作簿）和“经济/规则 handicap”（初始资金、折扣、复制生产、科技树、强度），再决定哪些适合钢铁沙盒、哪些需要按其现有规则约束执行。尤其 Hard 档的免费生产、复制出兵和跨阵营跳科技，会显著改变平衡，不能悄悄混进普通难度映射。
+
+## 新增的接入边界确认
+
+- 遭遇战的电脑座位由 `normalized_launch_slots` 生成，难度来自每个 opponent 的原生难度字段，profile 来自 `SkirmishLaunchSession::computer_profile`。
+- 新增辅助 AI 创建路径明确设置 `AiProfile::Vera`、`HouseDifficulty::Hard`，随后调用 `play_ai_profile`。因此接管辅助 AI 时应在新增辅助 AI 的专用创建标记上启用 NexGen，而不是把所有战役电脑房屋都改成 NexGen。
+- 战役地图原有电脑房屋仍按其原生/地图规则创建；本需求不触碰它们。
+- `NormalizedSkirmishSlot` 当前包含 `ai_profile`、`difficulty`、`previous_vera` 等字段；遭遇战的接入改动应集中在电脑座位的 profile/driver 绑定处，避免影响真人、观战位和地图任务房屋。
