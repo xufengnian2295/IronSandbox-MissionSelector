@@ -278,6 +278,7 @@ impl NexGenExtendedMissionPayload {
             NexGenMissionKind::OverloadAttack
             | NexGenMissionKind::ParasiteAttack
             | NexGenMissionKind::StationaryAttack
+            | NexGenMissionKind::ControlledMove
             | NexGenMissionKind::ControlledAttack => NexGenActorConstraint::ControlledCombatUnit,
             NexGenMissionKind::PressureAdvance | NexGenMissionKind::Sentry => {
                 NexGenActorConstraint::Infantry
@@ -1049,6 +1050,10 @@ mod tests {
         )
         .unwrap();
         assert_eq!(yard_exit.actor_id, 101);
+        assert_eq!(
+            yard_exit.actor_constraint,
+            NexGenActorConstraint::ControlledCombatUnit
+        );
         assert_eq!(yard_exit.cell, Some((2, 3)));
         assert_eq!(yard_exit.marker, Some(NexGenControlledMoveMarker::YardExit));
         assert_eq!(yard_exit.auxiliary_value, 33);
