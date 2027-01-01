@@ -35,3 +35,9 @@ jobs:
 
       - name: Run NexGen adapter tests
         run: cargo test -p vera20k-sim-commander --lib nexgen_adapter::tests
+
+      - name: Verify HouseState snapshot roundtrip
+        run: >-
+          cargo test -p vera20k-sim-runtime --lib
+          --features test-support,tests-sim-h-o
+          sim::house_state::signed_country_side_tests::nexgen_policy_tier_survives_house_snapshot_roundtrip
