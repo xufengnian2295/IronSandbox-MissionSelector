@@ -374,6 +374,120 @@ impl NexGenExtendedMissionPayload {
     }
 }
 
+/// NexGen op=9 subprotocols. The native handler assigns different meanings to
+/// the same slot fields according to kind; keep each payload strongly typed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NexGenSpecialPayload {
+    /// kind=0: stage 0 disables the task; stages 1 and 2 publish its target.
+    IronTask { stage: u8, goal: Option<(u16, u16)> },
+    /// kind=1: fire a ready reconnaissance or paradrop superweapon.
+    TargetedSuperweapon { super_index: u32, target_cell: (u16, u16) },
+    /// kind=2: paired Chronosphere source and destination.
+    ChronosphereShift {
+        super_index: u32,
+        source_cell: (u16, u16),
+        destination_cell: (u16, u16),
+    },
+    /// kind=3: register a specific vehicle/passenger pair after a launch.
+    RegisterChronoCarrier {
+        carrier_id: u64,
+        passenger_id: u64,
+        request_frame: u32,
+        destination_cell: (u16, u16),
+    },
+    /// kind=4: remove the matching carrier record; no game order is issued.
+    EndChronoCarrier {
+        carrier_id: u64,
+        passenger_id: u64,
+        request_frame: u32,
+        destination_cell: (u16, u16),
+    },
+}
+
+impl NexGenSpecialPayload {
+    /// Decode the exact op=9 slot layout. Coordinate fields are interpreted
+    /// per subprotocol rather than treated as generic coordinates.
+    pub fn resolve(
+        kind: u8,
+        heap: u32,
+        actor_pointer: u32,
+        target_pointer: u32,
+        coord_x: i32,
+        coord_y: i32,
+        coord_z: i32,
+        identities: &NexGenIdentityMap,
+    ) -> Option<Self> {
+        let packed_cell = |value: i32| {
+            let packed = u32::try_from(value).ok()?;
+            Some((packed as u16, (packed >> 16) as u16))
+        };
+
+        match kind {
+            0 => {
+                if actor_pointer != 0 || target_pointer != 0 || heap > 2 || coord_z != 0 {
+                    return None;
+                }
+                let stage = heap as u8;
+                let goal = if stage == 0 {
+                    None
+                } else {
+                    Some((
+                        nexgen_world_coord_to_cell(coord_x)?,
+                        nexgen_world_coord_to_cell(coord_y)?,
+                    ))
+                };
+                Some(Self::IronTask { stage, goal })
+            }
+            1 => {
+                if actor_pointer != 0 || target_pointer != 0 || coord_z != 0 {
+                    return None;
+                }
+                Some(Self::TargetedSuperweapon {
+                    super_index: heap,
+                    target_cell: (
+                        nexgen_world_coord_to_cell(coord_x)?,
+                        nexgen_world_coord_to_cell(coord_y)?,
+                    ),
+                })
+            }
+            2 => {
+                if actor_pointer != 0 || target_pointer != 0 {
+                    return None;
+                }
+                Some(Self::ChronosphereShift {
+                    super_index: heap,
+                    source_cell: (
+                        nexgen_world_coord_to_cell(coord_x)?,
+                        nexgen_world_coord_to_cell(coord_y)?,
+                    ),
+                    destination_cell: packed_cell(coord_z)?,
+                })
+            }
+            3 => {
+                let request_frame = u32::try_from(coord_x).ok()?;
+                let passenger_uid = u32::try_from(coord_z).ok()?;
+                Some(Self::RegisterChronoCarrier {
+                    carrier_id: identities.resolve_entity(actor_pointer, heap)?,
+                    passenger_id: identities.resolve_entity(target_pointer, passenger_uid)?,
+                    request_frame,
+                    destination_cell: packed_cell(coord_y)?,
+                })
+            }
+            4 => {
+                let request_frame = u32::try_from(coord_x).ok()?;
+                let passenger_uid = u32::try_from(coord_z).ok()?;
+                Some(Self::EndChronoCarrier {
+                    carrier_id: identities.resolve_entity_unique_id(heap)?,
+                    passenger_id: identities.resolve_entity_unique_id(passenger_uid)?,
+                    request_frame,
+                    destination_cell: packed_cell(coord_y)?,
+                })
+            }
+            _ => None,
+        }
+    }
+}
+
 /// A type identity supplied by the upstream process. The pointer and array
 /// index are valid only for the current observation and must be resolved
 /// before an intent is retained or scheduled.
@@ -661,6 +775,13 @@ impl NexGenIdentityMap {
         (upstream_unique_id == *registered_uid
             && self.entity_pointer_by_uid.get(&upstream_unique_id) == Some(&upstream_pointer))
         .then_some(*stable_id)
+    }
+
+    /// Resolve an entity by its current-observation unique ID when the
+    /// native subprotocol itself carries no pointer (Chronosphere cleanup).
+    pub fn resolve_entity_unique_id(&self, upstream_unique_id: u32) -> Option<u64> {
+        let pointer = *self.entity_pointer_by_uid.get(&upstream_unique_id)?;
+        self.resolve_entity(pointer, upstream_unique_id)
     }
 
     /// Both upstream house pointer and array index must match this snapshot.
@@ -1029,6 +1150,112 @@ mod tests {
             ),
             None
         );
+    }
+
+    #[test]
+    fn special_payload_decodes_iron_utility_and_chronosphere_orders() {
+        let identities = NexGenIdentityMap::default();
+
+        assert_eq!(
+            NexGenSpecialPayload::resolve(0, 0, 0, 0, 0, 0, 0, &identities),
+            Some(NexGenSpecialPayload::IronTask {
+                stage: 0,
+                goal: None,
+            })
+        );
+        assert_eq!(
+            NexGenSpecialPayload::resolve(0, 2, 0, 0, 512, 768, 0, &identities),
+            Some(NexGenSpecialPayload::IronTask {
+                stage: 2,
+                goal: Some((2, 3)),
+            })
+        );
+        assert!(NexGenSpecialPayload::resolve(0, 3, 0, 0, 512, 768, 0, &identities).is_none());
+
+        assert_eq!(
+            NexGenSpecialPayload::resolve(1, 6, 0, 0, 512, 768, 0, &identities),
+            Some(NexGenSpecialPayload::TargetedSuperweapon {
+                super_index: 6,
+                target_cell: (2, 3),
+            })
+        );
+        assert!(NexGenSpecialPayload::resolve(1, 6, 0, 0, -1, 768, 0, &identities).is_none());
+        assert!(NexGenSpecialPayload::resolve(1, 6, 0, 0, 512, 768, 1, &identities).is_none());
+
+        assert_eq!(
+            NexGenSpecialPayload::resolve(
+                2,
+                7,
+                0,
+                0,
+                512,
+                768,
+                3 | (4 << 16),
+                &identities,
+            ),
+            Some(NexGenSpecialPayload::ChronosphereShift {
+                super_index: 7,
+                source_cell: (2, 3),
+                destination_cell: (3, 4),
+            })
+        );
+        assert!(NexGenSpecialPayload::resolve(2, 7, 0, 0, 512, 768, -1, &identities).is_none());
+    }
+
+    #[test]
+    fn chrono_carrier_payloads_require_live_stable_identity_pairs() {
+        let mut identities = NexGenIdentityMap::default();
+        identities.register_entity(0x1000, 11, 101).unwrap();
+        identities.register_entity(0x2000, 22, 202).unwrap();
+
+        assert_eq!(
+            NexGenSpecialPayload::resolve(
+                3,
+                11,
+                0x1000,
+                0x2000,
+                120,
+                3 | (4 << 16),
+                22,
+                &identities,
+            ),
+            Some(NexGenSpecialPayload::RegisterChronoCarrier {
+                carrier_id: 101,
+                passenger_id: 202,
+                request_frame: 120,
+                destination_cell: (3, 4),
+            })
+        );
+        assert_eq!(
+            NexGenSpecialPayload::resolve(
+                4,
+                11,
+                0,
+                0,
+                120,
+                3 | (4 << 16),
+                22,
+                &identities,
+            ),
+            Some(NexGenSpecialPayload::EndChronoCarrier {
+                carrier_id: 101,
+                passenger_id: 202,
+                request_frame: 120,
+                destination_cell: (3, 4),
+            })
+        );
+        assert!(NexGenSpecialPayload::resolve(
+            3, 11, 0x1000, 0, 120, 3 | (4 << 16), 22, &identities
+        )
+        .is_none());
+        assert!(NexGenSpecialPayload::resolve(
+            3, 12, 0x1000, 0x2000, 120, 3 | (4 << 16), 22, &identities
+        )
+        .is_none());
+        assert!(NexGenSpecialPayload::resolve(
+            4, 11, 0, 0, 120, 3 | (4 << 16), 23, &identities
+        )
+        .is_none());
     }
 
     #[test]
