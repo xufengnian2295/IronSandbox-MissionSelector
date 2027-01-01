@@ -158,6 +158,17 @@ impl NexGenMissionKind {
     pub const fn requires_extended_metadata(self) -> bool {
         matches!(self, Self::ControlledMove)
     }
+
+    /// Controlled combat handlers require a live, identity-checked target.
+    pub const fn requires_target_identity(self) -> bool {
+        matches!(
+            self,
+            Self::OverloadAttack
+                | Self::ParasiteAttack
+                | Self::StationaryAttack
+                | Self::ControlledAttack
+        )
+    }
 }
 
 impl TryFrom<u8> for NexGenMissionKind {
@@ -328,7 +339,7 @@ impl NexGenExtendedMissionPayload {
         // These protocols have different target contracts. Controlled attack
         // requires a live identity; sentry may be targetless; pressure and
         // radiation are coordinate-driven.
-        if kind == NexGenMissionKind::ControlledAttack && target_id.is_none() {
+        if kind.requires_target_identity() && target_id.is_none() {
             return None;
         }
         if matches!(
@@ -1066,6 +1077,29 @@ mod tests {
             )
             .is_none()
         );
+    }
+
+    #[test]
+    fn every_controlled_combat_opcode_requires_a_matching_target_identity() {
+        let mut identities = NexGenIdentityMap::default();
+        identities.register_entity(0x1000, 11, 101).unwrap();
+        identities.register_entity(0x2000, 22, 202).unwrap();
+
+        for opcode in [0x74, 0x75, 0x76, 0x78] {
+            let valid = NexGenExtendedMissionPayload::resolve(
+                0x1000, 11, opcode, 0x2000, 22, 0, 0, 0, 0, &identities,
+            )
+            .unwrap();
+            assert_eq!(valid.target_id, Some(202));
+            assert!(NexGenExtendedMissionPayload::resolve(
+                0x1000, 11, opcode, 0, 0, 0, 0, 0, 0, &identities,
+            )
+            .is_none());
+            assert!(NexGenExtendedMissionPayload::resolve(
+                0x1000, 11, opcode, 0x2000, 23, 0, 0, 0, 0, &identities,
+            )
+            .is_none());
+        }
     }
 
     #[test]
