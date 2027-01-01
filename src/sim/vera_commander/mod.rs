@@ -27,11 +27,11 @@
 //!
 //! [`HouseState::plays_commander`]: crate::sim::house_state::HouseState::plays_commander
 
-pub mod nexgen_adapter;
-pub mod nexgen_domain;
 mod army;
 mod groups;
 pub(crate) mod model;
+pub mod nexgen_adapter;
+pub mod nexgen_domain;
 mod production;
 mod route;
 mod view;
@@ -861,7 +861,10 @@ fn think(
                 || situation.enemy_air.value >= 1500
                 || (money >= 2500 && own_army_value >= 5500));
         let by = |normal: i32, early: i32| if adapt { normal.min(early) } else { normal };
-        (tech_time(by(tuning.radar_frames, 3300)), tech_time(by(tuning.lab_frames, 5400)))
+        (
+            tech_time(by(tuning.radar_frames, 3300)),
+            tech_time(by(tuning.lab_frames, 5400)),
+        )
     } else {
         (true, true)
     };
@@ -917,9 +920,7 @@ fn think(
         }
     };
     let refinery = || {
-        let target = if prioritize_wf
-            && factories.war_factories == 0
-            && !war_factory_in_production
+        let target = if prioritize_wf && factories.war_factories == 0 && !war_factory_in_production
         {
             1
         } else {
@@ -956,11 +957,12 @@ fn think(
             None
         }
     };
-    let first_refineries = if campaign_quant_econ || slave_miner_economy || (is_dynamic_ai && money >= 3000) {
-        1
-    } else {
-        REFINERIES_FIRST
-    };
+    let first_refineries =
+        if campaign_quant_econ || slave_miner_economy || (is_dynamic_ai && money >= 3000) {
+            1
+        } else {
+            REFINERIES_FIRST
+        };
     state.wanted_building = first_war_factory().or_else(|| {
         if refineries >= first_refineries && (tuning.smart_macro || money >= TECH_FIRST_CREDITS) {
             tech().or_else(refinery)
