@@ -15,6 +15,7 @@ pub use crate::sim::commander_state::{NexGenPolicyBook, NexGenTier};
 pub enum NexGenIdentityMapError {
     ZeroPointer,
     ZeroObjectUniqueId,
+    ZeroStableEntityId,
     DuplicatePointer,
     DuplicateObjectUniqueId,
     DuplicateStableEntityId,
@@ -55,6 +56,9 @@ impl NexGenIdentityMap {
         }
         if upstream_unique_id == 0 {
             return Err(NexGenIdentityMapError::ZeroObjectUniqueId);
+        }
+        if stable_entity_id == 0 {
+            return Err(NexGenIdentityMapError::ZeroStableEntityId);
         }
         if self.entity_by_pointer.contains_key(&upstream_pointer) {
             return Err(NexGenIdentityMapError::DuplicatePointer);
@@ -260,6 +264,10 @@ mod tests {
         assert_eq!(
             map.register_entity(1, 0, 1),
             Err(NexGenIdentityMapError::ZeroObjectUniqueId)
+        );
+        assert_eq!(
+            map.register_entity(1, 1, 0),
+            Err(NexGenIdentityMapError::ZeroStableEntityId)
         );
 
         let house = InternedId::from_index(3);
