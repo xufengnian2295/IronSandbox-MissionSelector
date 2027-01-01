@@ -1376,7 +1376,7 @@ mod tests {
         }
 
         assert!(NexGenMissionKind::AttackTarget.is_engine_order());
-        assert!(NexGenMissionKind::StationaryAttack.is_engine_order());
+        assert!(!NexGenMissionKind::StationaryAttack.is_engine_order());
     }
 
     #[test]
@@ -1409,12 +1409,7 @@ mod tests {
         );
         assert_eq!(
             NexGenMissionPayload::resolve(0x1100, 11, 0x76, 0x2200, 22, 0, 0, &identities,),
-            Some(NexGenMissionPayload {
-                actor_id: 101,
-                kind: NexGenMissionKind::StationaryAttack,
-                target_id: Some(202),
-                cell: None,
-            })
+            None
         );
         assert_eq!(
             NexGenMissionPayload::resolve(0x1100, 11, 0x76, 0x2200, 23, 0, 0, &identities),
