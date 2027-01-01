@@ -1046,7 +1046,7 @@ mod tests {
             512,
             768,
             0x4558_4954,
-            &identities
+            &identities,
         )
         .unwrap();
         assert_eq!(yard_exit.actor_id, 101);
@@ -1070,7 +1070,10 @@ mod tests {
             &identities,
         )
         .unwrap();
-        assert_eq!(ore_escape.marker, Some(NexGenControlledMoveMarker::Ordinary));
+        assert_eq!(
+            ore_escape.marker,
+            Some(NexGenControlledMoveMarker::Ordinary)
+        );
         assert_eq!(ore_escape.auxiliary_value, 0x4000_0021);
 
         let protected_hold = NexGenExtendedMissionPayload::resolve(
@@ -1082,7 +1085,7 @@ mod tests {
             512,
             768,
             0x484F_4C44,
-            &identities
+            &identities,
         )
         .unwrap();
         assert_eq!(
@@ -1092,16 +1095,16 @@ mod tests {
 
         assert!(
             NexGenExtendedMissionPayload::resolve(
-            0x1000,
-            11,
-            0x77,
-            0,
-            0,
-            512,
-            768,
-            0x4558_4954,
-            &identities
-        )
+                0x1000,
+                11,
+                0x77,
+                0,
+                0,
+                512,
+                768,
+                0x4558_4954,
+                &identities
+            )
             .is_none()
         );
     }
@@ -1114,42 +1117,46 @@ mod tests {
 
         for opcode in [0x74, 0x75, 0x76, 0x78] {
             let valid = NexGenExtendedMissionPayload::resolve(
-            0x1000,
-            11,
-            opcode,
-            0x2000,
-            22,
-            0,
-            0,
-            0,
-            &identities
-        )
+                0x1000,
+                11,
+                opcode,
+                0x2000,
+                22,
+                0,
+                0,
+                0,
+                &identities,
+            )
             .unwrap();
             assert_eq!(valid.target_id, Some(202));
-            assert!(NexGenExtendedMissionPayload::resolve(
-            0x1000,
-            11,
-            opcode,
-            0,
-            0,
-            0,
-            0,
-            0,
-            &identities
-        )
-            .is_none());
-            assert!(NexGenExtendedMissionPayload::resolve(
-            0x1000,
-            11,
-            opcode,
-            0x2000,
-            23,
-            0,
-            0,
-            0,
-            &identities
-        )
-            .is_none());
+            assert!(
+                NexGenExtendedMissionPayload::resolve(
+                    0x1000,
+                    11,
+                    opcode,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    &identities
+                )
+                .is_none()
+            );
+            assert!(
+                NexGenExtendedMissionPayload::resolve(
+                    0x1000,
+                    11,
+                    opcode,
+                    0x2000,
+                    23,
+                    0,
+                    0,
+                    0,
+                    &identities
+                )
+                .is_none()
+            );
         }
     }
 
@@ -1168,7 +1175,7 @@ mod tests {
             0,
             0,
             0,
-            &identities
+            &identities,
         )
         .unwrap();
         assert_eq!(attack.actor_id, 101);
@@ -1179,31 +1186,21 @@ mod tests {
         );
 
         assert!(
-            NexGenExtendedMissionPayload::resolve(
-            0x1000,
-            11,
-            0x78,
-            0,
-            0,
-            0,
-            0,
-            0,
-            &identities
-        )
+            NexGenExtendedMissionPayload::resolve(0x1000, 11, 0x78, 0, 0, 0, 0, 0, &identities)
                 .is_none()
         );
         assert!(
             NexGenExtendedMissionPayload::resolve(
-            0x1000,
-            11,
-            0x78,
-            0x2000,
-            23,
-            0,
-            0,
-            0,
-            &identities
-        )
+                0x1000,
+                11,
+                0x78,
+                0x2000,
+                23,
+                0,
+                0,
+                0,
+                &identities
+            )
             .is_none()
         );
     }
@@ -1223,7 +1220,7 @@ mod tests {
             512,
             768,
             0,
-            &identities
+            &identities,
         )
         .unwrap();
         assert_eq!(pressure_hold.cell, Some((2, 3)));
@@ -1233,18 +1230,9 @@ mod tests {
         );
         assert_eq!(pressure_hold.sentry_hold_fire, Some(true));
 
-        let pressure_auto = NexGenExtendedMissionPayload::resolve(
-            0x1000,
-            11,
-            0x79,
-            0,
-            0,
-            512,
-            768,
-            0,
-            &identities
-        )
-        .unwrap();
+        let pressure_auto =
+            NexGenExtendedMissionPayload::resolve(0x1000, 11, 0x79, 0, 0, 512, 768, 0, &identities)
+                .unwrap();
         assert_eq!(pressure_auto.sentry_hold_fire, Some(false));
 
         let sentry_hold = NexGenExtendedMissionPayload::resolve(
@@ -1256,24 +1244,14 @@ mod tests {
             0,
             0,
             0,
-            &identities
+            &identities,
         )
         .unwrap();
         assert_eq!(sentry_hold.target_id, None);
         assert_eq!(sentry_hold.sentry_hold_fire, Some(true));
 
         let sentry_auto =
-            NexGenExtendedMissionPayload::resolve(
-            0x1000,
-            11,
-            0x7a,
-            0,
-            0,
-            0,
-            0,
-            0,
-            &identities
-        )
+            NexGenExtendedMissionPayload::resolve(0x1000, 11, 0x7a, 0, 0, 0, 0, 0, &identities)
                 .unwrap();
         assert_eq!(sentry_auto.sentry_hold_fire, Some(false));
 
@@ -1286,38 +1264,28 @@ mod tests {
             0,
             0,
             0,
-            &identities
+            &identities,
         )
         .unwrap();
         assert_eq!(sentry_target.target_id, Some(202));
         assert_eq!(sentry_target.sentry_hold_fire, Some(false));
 
         assert!(
-            NexGenExtendedMissionPayload::resolve(
-            0x1000,
-            11,
-            0x7a,
-            0,
-            123,
-            0,
-            0,
-            0,
-            &identities
-        )
-            .is_none()
+            NexGenExtendedMissionPayload::resolve(0x1000, 11, 0x7a, 0, 123, 0, 0, 0, &identities)
+                .is_none()
         );
         assert!(
             NexGenExtendedMissionPayload::resolve(
-            0x1000,
-            11,
-            0x7a,
-            0x2000,
-            0x5146,
-            0,
-            0,
-            0,
-            &identities
-        )
+                0x1000,
+                11,
+                0x7a,
+                0x2000,
+                0x5146,
+                0,
+                0,
+                0,
+                &identities
+            )
             .is_none()
         );
 
@@ -1330,7 +1298,7 @@ mod tests {
             1024,
             1280,
             0,
-            &identities
+            &identities,
         )
         .unwrap();
         assert_eq!(
