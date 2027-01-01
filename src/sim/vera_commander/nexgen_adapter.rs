@@ -673,7 +673,10 @@ mod tests {
             NexGenDeployPayload::resolve(0x7000, 92, 1, &identities),
             None
         );
-        assert_eq!(NexGenDeployPayload::resolve(0x7000, 91, 3, &identities), None);
+        assert_eq!(
+            NexGenDeployPayload::resolve(0x7000, 91, 3, &identities),
+            None
+        );
     }
 
     #[test]
@@ -683,7 +686,9 @@ mod tests {
         let product_type_id = InternedId::from_index(8);
         identities.register_house(0x8000, 2, house_id).unwrap();
         identities.register_entity(0x9000, 44, 9044).unwrap();
-        identities.register_type(0xa000, 17, product_type_id).unwrap();
+        identities
+            .register_type(0xa000, 17, product_type_id)
+            .unwrap();
 
         assert_eq!(
             NexGenCancelPayload::resolve(
@@ -691,7 +696,10 @@ mod tests {
                 2,
                 0x9000,
                 44,
-                NexGenTypeRef { pointer: 0xa000, array_index: 17 },
+                NexGenTypeRef {
+                    pointer: 0xa000,
+                    array_index: 17
+                },
                 &identities,
             ),
             Some(NexGenCancelPayload {
@@ -707,7 +715,10 @@ mod tests {
                 3,
                 0x9000,
                 44,
-                NexGenTypeRef { pointer: 0xa000, array_index: 17 },
+                NexGenTypeRef {
+                    pointer: 0xa000,
+                    array_index: 17
+                },
                 &identities,
             ),
             None
@@ -718,7 +729,10 @@ mod tests {
                 2,
                 0x9000,
                 44,
-                NexGenTypeRef { pointer: 0xa000, array_index: 18 },
+                NexGenTypeRef {
+                    pointer: 0xa000,
+                    array_index: 18
+                },
                 &identities,
             ),
             None
