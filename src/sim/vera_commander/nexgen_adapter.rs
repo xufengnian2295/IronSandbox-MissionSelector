@@ -1060,7 +1060,16 @@ mod tests {
         identities.register_entity(0x2000, 22, 202).unwrap();
 
         let attack = NexGenExtendedMissionPayload::resolve(
-            0x1000, 11, 0x78, 0x2000, 22, 0, 0, 0, 0, &identities,
+            0x1000,
+            11,
+            0x78,
+            0x2000,
+            22,
+            0,
+            0,
+            0,
+            0,
+            &identities,
         )
         .unwrap();
         assert_eq!(attack.actor_id, 101);
@@ -1071,14 +1080,21 @@ mod tests {
         );
 
         assert!(
-            NexGenExtendedMissionPayload::resolve(
-                0x1000, 11, 0x78, 0, 0, 0, 0, 0, 0, &identities,
-            )
-            .is_none()
+            NexGenExtendedMissionPayload::resolve(0x1000, 11, 0x78, 0, 0, 0, 0, 0, 0, &identities,)
+                .is_none()
         );
         assert!(
             NexGenExtendedMissionPayload::resolve(
-                0x1000, 11, 0x78, 0x2000, 23, 0, 0, 0, 0, &identities,
+                0x1000,
+                11,
+                0x78,
+                0x2000,
+                23,
+                0,
+                0,
+                0,
+                0,
+                &identities,
             )
             .is_none()
         );
@@ -1091,34 +1107,72 @@ mod tests {
         identities.register_entity(0x2000, 22, 202).unwrap();
 
         let pressure_hold = NexGenExtendedMissionPayload::resolve(
-            0x1000, 11, 0x79, 0, 0x5146, 512, 768, 0, 0, &identities,
+            0x1000,
+            11,
+            0x79,
+            0,
+            0x5146,
+            512,
+            768,
+            0,
+            0,
+            &identities,
         )
         .unwrap();
         assert_eq!(pressure_hold.cell, Some((2, 3)));
-        assert_eq!(pressure_hold.actor_constraint, NexGenActorConstraint::Infantry);
+        assert_eq!(
+            pressure_hold.actor_constraint,
+            NexGenActorConstraint::Infantry
+        );
         assert_eq!(pressure_hold.sentry_hold_fire, Some(true));
 
         let pressure_auto = NexGenExtendedMissionPayload::resolve(
-            0x1000, 11, 0x79, 0, 0, 512, 768, 0, 0, &identities,
+            0x1000,
+            11,
+            0x79,
+            0,
+            0,
+            512,
+            768,
+            0,
+            0,
+            &identities,
         )
         .unwrap();
         assert_eq!(pressure_auto.sentry_hold_fire, Some(false));
 
         let sentry_hold = NexGenExtendedMissionPayload::resolve(
-            0x1000, 11, 0x7a, 0, 0x5146, 0, 0, 0, 0, &identities,
+            0x1000,
+            11,
+            0x7a,
+            0,
+            0x5146,
+            0,
+            0,
+            0,
+            0,
+            &identities,
         )
         .unwrap();
         assert_eq!(sentry_hold.target_id, None);
         assert_eq!(sentry_hold.sentry_hold_fire, Some(true));
 
-        let sentry_auto = NexGenExtendedMissionPayload::resolve(
-            0x1000, 11, 0x7a, 0, 0, 0, 0, 0, 0, &identities,
-        )
-        .unwrap();
+        let sentry_auto =
+            NexGenExtendedMissionPayload::resolve(0x1000, 11, 0x7a, 0, 0, 0, 0, 0, 0, &identities)
+                .unwrap();
         assert_eq!(sentry_auto.sentry_hold_fire, Some(false));
 
         let sentry_target = NexGenExtendedMissionPayload::resolve(
-            0x1000, 11, 0x7a, 0x2000, 22, 0, 0, 0, 0, &identities,
+            0x1000,
+            11,
+            0x7a,
+            0x2000,
+            22,
+            0,
+            0,
+            0,
+            0,
+            &identities,
         )
         .unwrap();
         assert_eq!(sentry_target.target_id, Some(202));
@@ -1126,19 +1180,46 @@ mod tests {
 
         assert!(
             NexGenExtendedMissionPayload::resolve(
-                0x1000, 11, 0x7a, 0, 123, 0, 0, 0, 0, &identities,
+                0x1000,
+                11,
+                0x7a,
+                0,
+                123,
+                0,
+                0,
+                0,
+                0,
+                &identities,
             )
             .is_none()
         );
         assert!(
             NexGenExtendedMissionPayload::resolve(
-                0x1000, 11, 0x7a, 0x2000, 0x5146, 0, 0, 0, 0, &identities,
+                0x1000,
+                11,
+                0x7a,
+                0x2000,
+                0x5146,
+                0,
+                0,
+                0,
+                0,
+                &identities,
             )
             .is_none()
         );
 
         let radiation = NexGenExtendedMissionPayload::resolve(
-            0x1000, 11, 0x7d, 0, 0, 1024, 1280, 0, 0, &identities,
+            0x1000,
+            11,
+            0x7d,
+            0,
+            0,
+            1024,
+            1280,
+            0,
+            0,
+            &identities,
         )
         .unwrap();
         assert_eq!(
