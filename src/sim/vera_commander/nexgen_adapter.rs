@@ -329,6 +329,7 @@ impl NexGenMissionPayload {
             NexGenMissionKind::AttackTarget
                 | NexGenMissionKind::FighterReturn
                 | NexGenMissionKind::ControlledAttack
+                | NexGenMissionKind::StationaryAttack
                 | NexGenMissionKind::FocusBuilding
         );
         let optional_target = matches!(kind, NexGenMissionKind::Sentry);
@@ -830,6 +831,15 @@ mod tests {
         assert_eq!(
             NexGenMissionPayload::resolve(0x1100, 11, 1, 0x2200, 23, 0, 0, &identities,),
             None
+        );
+        assert_eq!(
+            NexGenMissionPayload::resolve(0x1100, 11, 0x76, 0x2200, 22, 0, 0, &identities,),
+            Some(NexGenMissionPayload {
+                actor_id: 101,
+                kind: NexGenMissionKind::StationaryAttack,
+                target_id: Some(202),
+                cell: None,
+            })
         );
         assert_eq!(
             NexGenMissionPayload::resolve(0x1100, 11, 0x7f, 0, 0, 0, 0, &identities,),
