@@ -956,7 +956,16 @@ mod tests {
         identities.register_entity(0x3000, 33, 303).unwrap();
 
         let yard_exit = NexGenExtendedMissionPayload::resolve(
-            0x1000, 11, 0x77, 0, 0, 512, 768, 0x4558_4954, 33, &identities,
+            0x1000,
+            11,
+            0x77,
+            0,
+            0,
+            512,
+            768,
+            0x4558_4954,
+            33,
+            &identities,
         )
         .unwrap();
         assert_eq!(yard_exit.actor_id, 101);
@@ -965,7 +974,16 @@ mod tests {
         assert_eq!(yard_exit.auxiliary_unique_id, 33);
 
         let protected_hold = NexGenExtendedMissionPayload::resolve(
-            0x1000, 11, 0x77, 0, 0, 512, 768, 0x484F_4C44, 0, &identities,
+            0x1000,
+            11,
+            0x77,
+            0,
+            0,
+            512,
+            768,
+            0x484F_4C44,
+            0,
+            &identities,
         )
         .unwrap();
         assert_eq!(
@@ -973,10 +991,21 @@ mod tests {
             Some(NexGenControlledMoveMarker::ProtectedHold)
         );
 
-        assert!(NexGenExtendedMissionPayload::resolve(
-            0x1000, 11, 0x77, 0, 0, 512, 768, 0x4558_4954, 0, &identities,
-        )
-        .is_none());
+        assert!(
+            NexGenExtendedMissionPayload::resolve(
+                0x1000,
+                11,
+                0x77,
+                0,
+                0,
+                512,
+                768,
+                0x4558_4954,
+                0,
+                &identities,
+            )
+            .is_none()
+        );
     }
 
     #[test]
