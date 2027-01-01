@@ -209,6 +209,9 @@ pub struct NexGenExtendedMissionPayload {
     pub target_id: Option<u64>,
     pub cell: Option<(u16, u16)>,
     pub marker: Option<NexGenControlledMoveMarker>,
+    /// Some(false) means sentry auto-acquisition; Some(true) means hold fire.
+    /// None is used by mission families outside the sentry protocol.
+    pub sentry_hold_fire: Option<bool>,
     pub auxiliary_unique_id: u32,
 }
 
@@ -231,10 +234,30 @@ impl NexGenExtendedMissionPayload {
         }
 
         let actor_id = identities.resolve_entity(actor_pointer, actor_unique_id)?;
-        let target_id = if target_pointer == 0 {
-            if target_unique_id != 0 {
+        let sentry_protocol = matches!(
+            kind,
+            NexGenMissionKind::PressureAdvance | NexGenMissionKind::Sentry
+        );
+        let sentry_hold_fire = if sentry_protocol {
+            if target_pointer == 0 {
+                match target_unique_id {
+                    0 => Some(false),
+                    0x5146 => Some(true),
+                    _ => return None,
+                }
+            } else {
+                if target_unique_id == 0 || target_unique_id == 0x5146 {
+                    return None;
+                }
+                Some(false)
+            }
+        } else {
+            if target_pointer == 0 && target_unique_id != 0 {
                 return None;
             }
+            None
+        };
+        let target_id = if target_pointer == 0 {
             None
         } else {
             Some(identities.resolve_entity(target_pointer, target_unique_id)?)
@@ -289,6 +312,7 @@ impl NexGenExtendedMissionPayload {
             target_id,
             cell,
             marker,
+            sentry_hold_fire,
             auxiliary_unique_id,
         })
     }
@@ -1003,6 +1027,59 @@ mod tests {
                 0x4558_4954,
                 0,
                 &identities,
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn sentry_protocol_preserves_hold_fire_marker_and_target_identity() {
+        let mut identities = NexGenIdentityMap::default();
+        identities.register_entity(0x1000, 11, 101).unwrap();
+        identities.register_entity(0x2000, 22, 202).unwrap();
+
+        let pressure_hold = NexGenExtendedMissionPayload::resolve(
+            0x1000, 11, 0x79, 0, 0x5146, 512, 768, 0, 0, &identities,
+        )
+        .unwrap();
+        assert_eq!(pressure_hold.cell, Some((2, 3)));
+        assert_eq!(pressure_hold.sentry_hold_fire, Some(true));
+
+        let pressure_auto = NexGenExtendedMissionPayload::resolve(
+            0x1000, 11, 0x79, 0, 0, 512, 768, 0, 0, &identities,
+        )
+        .unwrap();
+        assert_eq!(pressure_auto.sentry_hold_fire, Some(false));
+
+        let sentry_hold = NexGenExtendedMissionPayload::resolve(
+            0x1000, 11, 0x7a, 0, 0x5146, 0, 0, 0, 0, &identities,
+        )
+        .unwrap();
+        assert_eq!(sentry_hold.target_id, None);
+        assert_eq!(sentry_hold.sentry_hold_fire, Some(true));
+
+        let sentry_auto = NexGenExtendedMissionPayload::resolve(
+            0x1000, 11, 0x7a, 0, 0, 0, 0, 0, 0, &identities,
+        )
+        .unwrap();
+        assert_eq!(sentry_auto.sentry_hold_fire, Some(false));
+
+        let sentry_target = NexGenExtendedMissionPayload::resolve(
+            0x1000, 11, 0x7a, 0x2000, 22, 0, 0, 0, 0, &identities,
+        )
+        .unwrap();
+        assert_eq!(sentry_target.target_id, Some(202));
+        assert_eq!(sentry_target.sentry_hold_fire, Some(false));
+
+        assert!(
+            NexGenExtendedMissionPayload::resolve(
+                0x1000, 11, 0x7a, 0, 123, 0, 0, 0, 0, &identities,
+            )
+            .is_none()
+        );
+        assert!(
+            NexGenExtendedMissionPayload::resolve(
+                0x1000, 11, 0x7a, 0x2000, 0x5146, 0, 0, 0, 0, &identities,
             )
             .is_none()
         );
