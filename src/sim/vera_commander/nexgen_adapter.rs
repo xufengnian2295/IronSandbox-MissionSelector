@@ -480,8 +480,8 @@ impl NexGenSpecialPayload {
                 let request_frame = u32::try_from(coord_x).ok()?;
                 let passenger_uid = u32::try_from(coord_z).ok()?;
                 Some(Self::EndChronoCarrier {
-                    carrier_id: identities.resolve_entity_unique_id(heap)?,
-                    passenger_id: identities.resolve_entity_unique_id(passenger_uid)?,
+                    carrier_id: identities.resolve_entity(actor_pointer, heap)?,
+                    passenger_id: identities.resolve_entity(target_pointer, passenger_uid)?,
                     request_frame,
                     destination_cell: packed_cell(coord_y)?,
                 })
@@ -1221,7 +1221,16 @@ mod tests {
             })
         );
         assert_eq!(
-            NexGenSpecialPayload::resolve(4, 11, 0, 0, 120, 3 | (4 << 16), 22, &identities,),
+            NexGenSpecialPayload::resolve(
+                4,
+                11,
+                0x1000,
+                0x2000,
+                120,
+                3 | (4 << 16),
+                22,
+                &identities,
+            ),
             Some(NexGenSpecialPayload::EndChronoCarrier {
                 carrier_id: 101,
                 passenger_id: 202,
@@ -1247,8 +1256,30 @@ mod tests {
             .is_none()
         );
         assert!(
-            NexGenSpecialPayload::resolve(4, 11, 0, 0, 120, 3 | (4 << 16), 23, &identities)
-                .is_none()
+            NexGenSpecialPayload::resolve(
+                4,
+                11,
+                0x1000,
+                0,
+                120,
+                3 | (4 << 16),
+                22,
+                &identities
+            )
+            .is_none()
+        );
+        assert!(
+            NexGenSpecialPayload::resolve(
+                4,
+                12,
+                0x1000,
+                0x2000,
+                120,
+                3 | (4 << 16),
+                22,
+                &identities
+            )
+            .is_none()
         );
     }
 
