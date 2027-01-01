@@ -647,6 +647,10 @@ pub struct HouseState {
     /// reloads the same opponent.
     #[serde(default)]
     ai_profile: crate::rules::vera_ai::AiProfile,
+    /// Original NexGen policy tier selected for this commander. Unlike
+    /// HouseDifficulty, this is not changed by CompEasyBonus or later rules.
+    #[serde(default)]
+    nexgen_tier: Option<crate::sim::commander_state::NexGenTier>,
     /// VERA improvement: VERA AI's commander, for a house it plays
     /// (`Brain=`, docs/en/vera-ai.md); default for every other house.
     /// An older save has no commander and continues with its original teams.
@@ -1742,6 +1746,21 @@ impl HouseState {
     /// VERA improvement: the AI this house plays (docs/en/vera-ai.md).
     pub const fn ai_profile(&self) -> crate::rules::vera_ai::AiProfile {
         self.ai_profile
+    }
+
+    /// The original NexGen policy tier selected for this house, if it is
+    /// routed through the external NexGen commander.
+    pub const fn nexgen_tier(&self) -> Option<crate::sim::commander_state::NexGenTier> {
+        self.nexgen_tier
+    }
+
+    /// Store the tier captured from the lobby, or explicitly assigned to a
+    /// dynamically created helper house.
+    pub(crate) const fn set_nexgen_tier(
+        &mut self,
+        tier: Option<crate::sim::commander_state::NexGenTier>,
+    ) {
+        self.nexgen_tier = tier;
     }
 
     /// Whether computer infantry may acquire a civilian building for occupation and
@@ -3554,6 +3573,7 @@ impl HouseState {
             difficulty_biases: HouseDifficultyBiases::default(),
             personality: None,
             ai_profile: crate::rules::vera_ai::AiProfile::Original,
+            nexgen_tier: None,
             vera_commander: Default::default(),
             bench_handicap: BenchHandicap::default(),
             multiplay_passive: false,
