@@ -27,7 +27,7 @@
 //!
 //! [`HouseState::plays_commander`]: crate::sim::house_state::HouseState::plays_commander
 
-mod nexgen_adapter;
+pub mod nexgen_adapter;
 mod army;
 mod groups;
 pub(crate) mod model;
