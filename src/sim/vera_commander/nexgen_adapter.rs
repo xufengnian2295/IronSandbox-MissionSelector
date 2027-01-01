@@ -1054,6 +1054,37 @@ mod tests {
     }
 
     #[test]
+    fn controlled_attack_requires_a_matching_target_identity() {
+        let mut identities = NexGenIdentityMap::default();
+        identities.register_entity(0x1000, 11, 101).unwrap();
+        identities.register_entity(0x2000, 22, 202).unwrap();
+
+        let attack = NexGenExtendedMissionPayload::resolve(
+            0x1000, 11, 0x78, 0x2000, 22, 0, 0, 0, 0, &identities,
+        )
+        .unwrap();
+        assert_eq!(attack.actor_id, 101);
+        assert_eq!(attack.target_id, Some(202));
+        assert_eq!(
+            attack.actor_constraint,
+            NexGenActorConstraint::ControlledCombatUnit
+        );
+
+        assert!(
+            NexGenExtendedMissionPayload::resolve(
+                0x1000, 11, 0x78, 0, 0, 0, 0, 0, 0, &identities,
+            )
+            .is_none()
+        );
+        assert!(
+            NexGenExtendedMissionPayload::resolve(
+                0x1000, 11, 0x78, 0x2000, 23, 0, 0, 0, 0, &identities,
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
     fn sentry_protocol_preserves_hold_fire_marker_and_target_identity() {
         let mut identities = NexGenIdentityMap::default();
         identities.register_entity(0x1000, 11, 101).unwrap();
