@@ -10,6 +10,72 @@ use crate::sim::intern::InternedId;
 
 pub use crate::sim::commander_state::{NexGenPolicyBook, NexGenTier};
 
+
+/// NexGen's native IPC command namespace. These values must never be cast to
+/// SteelSandbox's `Command` enum or replay discriminants.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum NexGenOpcode {
+    Produce = 1,
+    Place = 2,
+    Deploy = 3,
+    Deliver = 4,
+    Sell = 5,
+    Repair = 6,
+    Mission = 7,
+    Cancel = 8,
+    Special = 9,
+}
+
+impl TryFrom<u8> for NexGenOpcode {
+    type Error = u8;
+
+    fn try_from(value: u8) -> Result<Self, Self::Error> {
+        match value {
+            1 => Ok(Self::Produce),
+            2 => Ok(Self::Place),
+            3 => Ok(Self::Deploy),
+            4 => Ok(Self::Deliver),
+            5 => Ok(Self::Sell),
+            6 => Ok(Self::Repair),
+            7 => Ok(Self::Mission),
+            8 => Ok(Self::Cancel),
+            9 => Ok(Self::Special),
+            other => Err(other),
+        }
+    }
+}
+
+/// NexGen repair requests are desired-state controls, not a generic toggle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NexGenRepairControl {
+    Toggle,
+    Disable,
+    Enable,
+}
+
+impl TryFrom<i32> for NexGenRepairControl {
+    type Error = i32;
+
+    fn try_from(value: i32) -> Result<Self, Self::Error> {
+        match value {
+            -1 => Ok(Self::Toggle),
+            0 => Ok(Self::Disable),
+            1 => Ok(Self::Enable),
+            other => Err(other),
+        }
+    }
+}
+
+/// Convert NexGen's 1/256-cell world coordinate to a map cell. Negative and
+/// out-of-range values are rejected instead of being truncated into a cell.
+pub fn nexgen_world_coord_to_cell(value: i32) -> Option<u16> {
+    if value < 0 {
+        return None;
+    }
+    u16::try_from(value / 256).ok()
+}
+
 /// Errors while building the identity table for one NexGen observation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NexGenIdentityMapError {
@@ -216,6 +282,34 @@ impl NexGenDifficultyRules {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+
+    #[test]
+    fn native_opcode_decoder_rejects_unknown_values() {
+        assert_eq!(NexGenOpcode::try_from(1), Ok(NexGenOpcode::Produce));
+        assert_eq!(NexGenOpcode::try_from(6), Ok(NexGenOpcode::Repair));
+        assert_eq!(NexGenOpcode::try_from(9), Ok(NexGenOpcode::Special));
+        assert_eq!(NexGenOpcode::try_from(0), Err(0));
+        assert_eq!(NexGenOpcode::try_from(10), Err(10));
+    }
+
+    #[test]
+    fn repair_control_is_an_explicit_desired_state() {
+        assert_eq!(NexGenRepairControl::try_from(-1), Ok(NexGenRepairControl::Toggle));
+        assert_eq!(NexGenRepairControl::try_from(0), Ok(NexGenRepairControl::Disable));
+        assert_eq!(NexGenRepairControl::try_from(1), Ok(NexGenRepairControl::Enable));
+        assert_eq!(NexGenRepairControl::try_from(2), Err(2));
+    }
+
+    #[test]
+    fn fixed_point_world_coordinates_are_checked_before_cell_conversion() {
+        assert_eq!(nexgen_world_coord_to_cell(0), Some(0));
+        assert_eq!(nexgen_world_coord_to_cell(255), Some(0));
+        assert_eq!(nexgen_world_coord_to_cell(256), Some(1));
+        assert_eq!(nexgen_world_coord_to_cell(65_535 * 256), Some(u16::MAX));
+        assert_eq!(nexgen_world_coord_to_cell(-1), None);
+        assert_eq!(nexgen_world_coord_to_cell(65_536 * 256), None);
+    }
 
     #[test]
     fn identity_map_requires_the_exact_object_pointer_and_unique_id_pair() {
