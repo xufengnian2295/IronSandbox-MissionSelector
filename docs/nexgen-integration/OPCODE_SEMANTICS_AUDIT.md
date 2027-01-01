@@ -48,17 +48,21 @@ The closest-command column is a candidate mapping, not authorization to emit it.
 | 10 | Harvest. |
 | 13 | Hold / idle. |
 | 29 | Attack-move. |
-| 0x76 | Stationary attack. |
-| 0x77 | Controlled coordinate move; may carry the guarded yard-exit extension. |
-| 0x78 | Controlled attack. |
-| 0x79 | Pressure / advance mission. |
+| 0x74 | Controlled overload attack; specialized control protocol, target identity required. |
+| 0x75 | Controlled parasite attack; specialized control protocol, target identity required. |
+| 0x76 | Controlled stationary attack; specialized control protocol, target identity required. |
+| 0x77 | Controlled coordinate move; specialized control protocol, may carry the guarded yard-exit extension. |
+| 0x78 | Controlled attack; specialized control protocol, target identity required. |
+| 0x79 | Pressure / advance mission; specialized infantry sentry controller with a required coordinate. |
 | 0x7A | Sentry; may include an aimed target. |
 | 0x7B | Focused building attack. |
 | 0x7D | Radiation attack at a validated cycle coordinate. |
 | 0x7E | Internal/receipt-special mission; not a normal engine order. |
 | 0x7F | `ORE_ESCAPE_END`, a conditional handoff marker, explicitly not an engine mission. |
 
-For `kind=0x77`, `z=YARD_EXIT` is accepted only with the additional source-yard and unit identity fields. This is a guarded extension, not a general-purpose move flag. The `ORE_ESCAPE_END` marker likewise must be consumed as adapter/runtime control flow and never emitted as a game mission.
+Kinds `0x74` through `0x78` are not ordinary MegaMission orders: `handle_mission` routes them through `nx_control_command`. Their exact subtype is encoded by the opcode itself (overload, parasite, stationary attack, move, attack); the host adapter must preserve that subtype and validate the actor class, target identity, ownership, weapon/range constraints and any friendly-order semantics before translation. In particular, `0x76` is also specialized, not a generic stationary attack.
+
+For `kind=0x77`, `z=YARD_EXIT` is accepted only with the additional source-yard and unit identity fields. This is a guarded extension, not a general-purpose move flag. Kinds `0x79` and `0x7A` route through the infantry sentry controller; `0x79` requires a coordinate, while `0x7A` may be targetless. With no target pointer, `is_naval=0x5146` encodes hold-fire; with a target pointer, `is_naval` is the target UniqueID. The `ORE_ESCAPE_END` marker likewise must be consumed as adapter/runtime control flow and never emitted as a game mission.
 
 ## Evidence locations in upstream source
 
