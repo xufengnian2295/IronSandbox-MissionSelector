@@ -298,6 +298,65 @@ impl NexGenCancelPayload {
     }
 }
 
+/// Resolved mission request. Raw pointers never leave this adapter; optional
+/// target and cell fields are populated only for mission families that use them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NexGenMissionPayload {
+    pub actor_id: u64,
+    pub kind: NexGenMissionKind,
+    pub target_id: Option<u64>,
+    pub cell: Option<(u16, u16)>,
+}
+
+impl NexGenMissionPayload {
+    pub fn resolve(
+        actor_pointer: u32,
+        actor_unique_id: u32,
+        kind: u8,
+        target_pointer: u32,
+        target_unique_id: u32,
+        world_x: i32,
+        world_y: i32,
+        identities: &NexGenIdentityMap,
+    ) -> Option<Self> {
+        let kind = NexGenMissionKind::try_from(kind).ok()?;
+        if !kind.is_engine_order() {
+            return None;
+        }
+        let actor_id = identities.resolve_entity(actor_pointer, actor_unique_id)?;
+        let needs_target = matches!(
+            kind,
+            NexGenMissionKind::AttackTarget
+                | NexGenMissionKind::FighterReturn
+                | NexGenMissionKind::ControlledAttack
+                | NexGenMissionKind::FocusBuilding
+        );
+        let optional_target = matches!(kind, NexGenMissionKind::Sentry);
+        let target_id = if needs_target || (optional_target && target_pointer != 0) {
+            Some(identities.resolve_entity(target_pointer, target_unique_id)?)
+        } else {
+            None
+        };
+        let needs_cell = matches!(
+            kind,
+            NexGenMissionKind::MoveToCell
+                | NexGenMissionKind::AttackMove
+                | NexGenMissionKind::ControlledMove
+                | NexGenMissionKind::PressureAdvance
+                | NexGenMissionKind::RadiationAttack
+        );
+        let cell = if needs_cell {
+            Some((
+                nexgen_world_coord_to_cell(world_x)?,
+                nexgen_world_coord_to_cell(world_y)?,
+            ))
+        } else {
+            None
+        };
+        Some(Self { actor_id, kind, target_id, cell })
+    }
+}
+
 /// Errors while building the identity table for one NexGen observation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NexGenIdentityMapError {
@@ -734,6 +793,48 @@ mod tests {
                     array_index: 18
                 },
                 &identities,
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn mission_payload_resolves_actor_target_and_cell_by_kind() {
+        let mut identities = NexGenIdentityMap::default();
+        identities.register_entity(0x1100, 11, 101).unwrap();
+        identities.register_entity(0x2200, 22, 202).unwrap();
+
+        assert_eq!(
+            NexGenMissionPayload::resolve(
+                0x1100, 11, 1, 0x2200, 22, 0, 0, &identities,
+            ),
+            Some(NexGenMissionPayload {
+                actor_id: 101,
+                kind: NexGenMissionKind::AttackTarget,
+                target_id: Some(202),
+                cell: None,
+            })
+        );
+        assert_eq!(
+            NexGenMissionPayload::resolve(
+                0x1100, 11, 2, 0, 0, 512, 768, &identities,
+            ),
+            Some(NexGenMissionPayload {
+                actor_id: 101,
+                kind: NexGenMissionKind::MoveToCell,
+                target_id: None,
+                cell: Some((2, 3)),
+            })
+        );
+        assert_eq!(
+            NexGenMissionPayload::resolve(
+                0x1100, 11, 1, 0x2200, 23, 0, 0, &identities,
+            ),
+            None
+        );
+        assert_eq!(
+            NexGenMissionPayload::resolve(
+                0x1100, 11, 0x7f, 0, 0, 0, 0, &identities,
             ),
             None
         );
