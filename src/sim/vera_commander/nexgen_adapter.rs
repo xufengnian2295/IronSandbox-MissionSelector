@@ -353,7 +353,12 @@ impl NexGenMissionPayload {
         } else {
             None
         };
-        Some(Self { actor_id, kind, target_id, cell })
+        Some(Self {
+            actor_id,
+            kind,
+            target_id,
+            cell,
+        })
     }
 }
 
@@ -805,9 +810,7 @@ mod tests {
         identities.register_entity(0x2200, 22, 202).unwrap();
 
         assert_eq!(
-            NexGenMissionPayload::resolve(
-                0x1100, 11, 1, 0x2200, 22, 0, 0, &identities,
-            ),
+            NexGenMissionPayload::resolve(0x1100, 11, 1, 0x2200, 22, 0, 0, &identities,),
             Some(NexGenMissionPayload {
                 actor_id: 101,
                 kind: NexGenMissionKind::AttackTarget,
@@ -816,9 +819,7 @@ mod tests {
             })
         );
         assert_eq!(
-            NexGenMissionPayload::resolve(
-                0x1100, 11, 2, 0, 0, 512, 768, &identities,
-            ),
+            NexGenMissionPayload::resolve(0x1100, 11, 2, 0, 0, 512, 768, &identities,),
             Some(NexGenMissionPayload {
                 actor_id: 101,
                 kind: NexGenMissionKind::MoveToCell,
@@ -827,15 +828,11 @@ mod tests {
             })
         );
         assert_eq!(
-            NexGenMissionPayload::resolve(
-                0x1100, 11, 1, 0x2200, 23, 0, 0, &identities,
-            ),
+            NexGenMissionPayload::resolve(0x1100, 11, 1, 0x2200, 23, 0, 0, &identities,),
             None
         );
         assert_eq!(
-            NexGenMissionPayload::resolve(
-                0x1100, 11, 0x7f, 0, 0, 0, 0, &identities,
-            ),
+            NexGenMissionPayload::resolve(0x1100, 11, 0x7f, 0, 0, 0, 0, &identities,),
             None
         );
     }
