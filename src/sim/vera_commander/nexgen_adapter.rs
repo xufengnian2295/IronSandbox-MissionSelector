@@ -395,18 +395,39 @@ mod tests {
     #[test]
     fn sale_guard_decoder_preserves_all_verified_sale_variants() {
         assert_eq!(NexGenSaleGuard::try_from(0), Ok(NexGenSaleGuard::Ordinary));
-        assert_eq!(NexGenSaleGuard::try_from(1), Ok(NexGenSaleGuard::RedundantPair));
-        assert_eq!(NexGenSaleGuard::try_from(2), Ok(NexGenSaleGuard::IdleBuilding));
+        assert_eq!(
+            NexGenSaleGuard::try_from(1),
+            Ok(NexGenSaleGuard::RedundantPair)
+        );
+        assert_eq!(
+            NexGenSaleGuard::try_from(2),
+            Ok(NexGenSaleGuard::IdleBuilding)
+        );
         assert_eq!(NexGenSaleGuard::try_from(3), Err(3));
     }
 
     #[test]
     fn mission_decoder_distinguishes_engine_orders_from_control_markers() {
-        assert_eq!(NexGenMissionKind::try_from(1), Ok(NexGenMissionKind::AttackTarget));
-        assert_eq!(NexGenMissionKind::try_from(0x77), Ok(NexGenMissionKind::ControlledMove));
-        assert_eq!(NexGenMissionKind::try_from(0x7d), Ok(NexGenMissionKind::RadiationAttack));
-        assert_eq!(NexGenMissionKind::try_from(0x7e), Ok(NexGenMissionKind::InternalReceipt));
-        assert_eq!(NexGenMissionKind::try_from(0x7f), Ok(NexGenMissionKind::OreEscapeEnd));
+        assert_eq!(
+            NexGenMissionKind::try_from(1),
+            Ok(NexGenMissionKind::AttackTarget)
+        );
+        assert_eq!(
+            NexGenMissionKind::try_from(0x77),
+            Ok(NexGenMissionKind::ControlledMove)
+        );
+        assert_eq!(
+            NexGenMissionKind::try_from(0x7d),
+            Ok(NexGenMissionKind::RadiationAttack)
+        );
+        assert_eq!(
+            NexGenMissionKind::try_from(0x7e),
+            Ok(NexGenMissionKind::InternalReceipt)
+        );
+        assert_eq!(
+            NexGenMissionKind::try_from(0x7f),
+            Ok(NexGenMissionKind::OreEscapeEnd)
+        );
         assert!(NexGenMissionKind::Hold.is_engine_order());
         assert!(!NexGenMissionKind::InternalReceipt.is_engine_order());
         assert!(!NexGenMissionKind::OreEscapeEnd.is_engine_order());
