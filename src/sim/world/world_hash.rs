@@ -1104,6 +1104,13 @@ fn hash_houses(session: &ScenarioSession, houses: &Houses, hasher: &mut impl Has
             crate::rules::vera_ai::AiProfile::Vera => b"house-vera-ai-v1".hash(hasher),
             crate::rules::vera_ai::AiProfile::Adaptive => b"house-vera-adaptive-v1".hash(hasher),
         }
+        // The captured NexGen policy tier changes future decisions. Keep
+        // this separate from runtime HouseDifficulty and tag it so legacy
+        // matches retain their historical hash stream.
+        if let Some(tier) = house.nexgen_tier() {
+            b"house-nexgen-tier-v1".hash(hasher);
+            tier.hash(hasher);
+        }
         // Include the controller from launch, so a pre-commander or pre-virtual-purifier
         // replay with Brutal VERA seats is caught by the startup hash check.
         if let Some(commander) = house.vera_commander() {
