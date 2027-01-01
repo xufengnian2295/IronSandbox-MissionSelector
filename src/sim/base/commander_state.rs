@@ -54,11 +54,54 @@ impl NexGenTier {
         Self::Hard
     }
 
+    pub const ALL: [Self; 3] = [Self::Hard, Self::Normal, Self::Easy];
+
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Hard => "Hard",
             Self::Normal => "Normal",
             Self::Easy => "Easy",
+        }
+    }
+
+    /// Resolve one of NexGen's seven tier-specific policy workbooks.
+    pub fn workbook_filename(self, book: NexGenPolicyBook) -> String {
+        format!("{}_{}.xlsx", book.stem(), self.as_str())
+    }
+}
+
+/// The seven independent policy books consumed by NexGen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum NexGenPolicyBook {
+    ModeSelect,
+    DevMode,
+    UnitScore,
+    CounterProduction,
+    Maneuver,
+    SpecialTasks,
+    Defense,
+}
+
+impl NexGenPolicyBook {
+    pub const ALL: [Self; 7] = [
+        Self::ModeSelect,
+        Self::DevMode,
+        Self::UnitScore,
+        Self::CounterProduction,
+        Self::Maneuver,
+        Self::SpecialTasks,
+        Self::Defense,
+    ];
+
+    pub const fn stem(self) -> &'static str {
+        match self {
+            Self::ModeSelect => "ModeSelect",
+            Self::DevMode => "DevMode",
+            Self::UnitScore => "UnitScore",
+            Self::CounterProduction => "CounterProduction",
+            Self::Maneuver => "Maneuver",
+            Self::SpecialTasks => "SpecialTasks",
+            Self::Defense => "Defense",
         }
     }
 }
