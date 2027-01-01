@@ -780,13 +780,6 @@ impl NexGenIdentityMap {
         .then_some(*stable_id)
     }
 
-    /// Resolve an entity by its current-observation unique ID when the
-    /// native subprotocol itself carries no pointer (Chronosphere cleanup).
-    pub fn resolve_entity_unique_id(&self, upstream_unique_id: u32) -> Option<u64> {
-        let pointer = *self.entity_pointer_by_uid.get(&upstream_unique_id)?;
-        self.resolve_entity(pointer, upstream_unique_id)
-    }
-
     /// Both upstream house pointer and array index must match this snapshot.
     pub fn register_house(
         &mut self,
