@@ -28,6 +28,41 @@ pub const BLOCK: u16 = 8;
 /// Enemies destroyed this close to an attack's middle count as its progress.
 pub const PROGRESS_CELLS: i32 = 20;
 
+/// The policy tier captured from the original multiplayer lobby handicap.
+/// This is separate from runtime HouseDifficulty, which may be adjusted by
+/// game rules after the slot's original choice has been read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum NexGenTier {
+    Hard,
+    Normal,
+    Easy,
+}
+
+impl NexGenTier {
+    /// NexGen's original lobby mapping: 0 = Hard, 1 = Normal, 2 = Easy.
+    pub const fn from_lobby_handicap(value: usize) -> Option<Self> {
+        match value {
+            0 => Some(Self::Hard),
+            1 => Some(Self::Normal),
+            2 => Some(Self::Easy),
+            _ => None,
+        }
+    }
+
+    /// Co-op helper houses are created outside the lobby and start at Hard.
+    pub const fn for_helper_ai() -> Self {
+        Self::Hard
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Hard => "Hard",
+            Self::Normal => "Normal",
+            Self::Easy => "Easy",
+        }
+    }
+}
+
 /// Squared distance between two cells.
 #[inline]
 pub fn distance_sq(a: (u16, u16), b: (u16, u16)) -> i32 {
